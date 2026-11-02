@@ -787,7 +787,7 @@ var LS_KEY = 'dsf_key', LS_OWNER = 'dsf_owner', LS_RECENT = 'dsf_recent';
 // 이 앱이 언제 것인지. 보고에 같이 실어 보냅니다.
 // 폰에 옛 앱이 남아 있으면 서버가 알림에서 그걸 짚어줍니다 —
 // 「왜 인원이 안 들어왔지」를 직원분께 물어보지 않기 위해서입니다.
-var APP_VER = '2026-10-31';
+var APP_VER = '2026-11-02';
 
 var state = {
   sites: [], site: null, detail: null,
@@ -1830,7 +1830,7 @@ function finishSubmit() {
   var chain = Promise.resolve();
   if (새것.length && state.result.journalPageId) {
     ovShow('보고서에 사진 첨부 중…', '노션 일지의 사진 토글에 넣고 있습니다 · 화면을 닫지 마세요', 100, '');
-    chain = api('attachPhotos', { journalPageId: state.result.journalPageId, fileIds: 새것 })
+    chain = api('attachPhotos', { journalPageId: state.result.journalPageId, fileIds: 새것, 빠짐: 남음 })
       .then(function () { 새것.forEach(function (id) { 붙인적[id] = 1; }); state.attached = 붙인적; },
             function () { });
   }
