@@ -117,7 +117,7 @@
 </div>
 
 <script>
-const APP_VER = '2026-12-04-ideas1';
+const APP_VER = '2026-12-04-ideas2';
 const API = 'https://script.google.com/macros/s/AKfycbz9PioZnIm8YM6fMwJyouAUkZDb8BbwOMVGmL40ervu04OayMrZq2vEa_soWzJKRT66/exec';
 const KEY = new URLSearchParams(location.search).get('c') || '';
 const START_CHIPS = ['조명', '수납', '색감·분위기', '지금 불편한 점'];
@@ -305,14 +305,16 @@ function go() {
 (async function start() {
   console.log('Ideas for Home', APP_VER);
   if (!KEY) { botSay('링크가 올바르지 않습니다. 받으신 링크를 다시 눌러 주세요.', 'err'); box.disabled = true; return; }
+  const wait = typing();   // 서버 첫 응답까지 1~2초 — 빈 화면이 멈춘 것처럼 보이지 않게
   try {
     const r = await call('idea_hello');
+    wait.remove();
     if (!r.ok) { botSay((r.error || '열 수 없는 링크입니다') + '. 받으신 링크를 다시 눌러 주세요.', 'err'); box.disabled = true; return; }
     이름 = r.name || '';
     $('who').textContent = 이름 ? 이름 + ' 고객님' : '';
     남긴수 = typeof r.count === 'number' ? r.count : null;
     showCount();
-  } catch (e) { /* 인사 정보가 없어도 대화는 됩니다 */ }
+  } catch (e) { wait.remove(); /* 인사 정보가 없어도 대화는 됩니다 */ }
   greet(true);
   refresh();
 })();
