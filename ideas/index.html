@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#15171b">
+<title>Ideas for Home</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&display=swap">
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:rgba(255,255,255,.92);word-break:keep-all;-webkit-font-smoothing:antialiased;
+    background:#0f1114;
+    background-image:
+      radial-gradient(70% 50% at 12% 58%,rgba(198,152,92,.34) 0%,rgba(0,0,0,0) 62%),
+      radial-gradient(55% 40% at 88% 78%,rgba(170,130,80,.24) 0%,rgba(0,0,0,0) 66%),
+      radial-gradient(75% 45% at 80% 12%,rgba(88,112,140,.32) 0%,rgba(0,0,0,0) 64%),
+      linear-gradient(168deg,#23262c 0%,#15171b 45%,#0d0e11 100%);
+    background-attachment:fixed}
+  .app{height:100dvh;display:flex;flex-direction:column}
+  .col{width:100%;max-width:640px;margin:0 auto;padding:0 24px}
+  @media (max-width:520px){.col{padding:0 14px}}
+
+  .glass{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.11);border-radius:18px;
+    -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.18),0 3px 8px rgba(0,0,0,.28),0 8px 16px rgba(0,0,0,.2),0 14px 28px rgba(0,0,0,.32)}
+
+  /* 머리 카드 */
+  header{flex:none;padding-top:max(18px,env(safe-area-inset-top))}
+  .hd{padding:18px 20px 16px;display:flex;align-items:flex-end;gap:14px}
+  .hd .l{flex:1;min-width:0}
+  .top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .dmark{width:28px;height:28px;border-radius:8px;background:#eef0f3;color:#16181d;font-family:"Bodoni Moda",Didot,Georgia,serif;font-size:17px;font-weight:500;display:flex;align-items:center;justify-content:center}
+  .badge{font-size:11.5px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.1)}
+  .badge:empty{display:none}
+  h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px;color:#fff}
+  .sub{margin-top:4px;font-size:13.5px;color:rgba(255,255,255,.58)}
+  .num{text-align:right;flex:none}
+  .num b{display:block;font-family:"Bodoni Moda",Didot,Georgia,serif;font-weight:500;font-size:46px;line-height:.9;color:#fff}
+  .num small{font-size:11px;color:rgba(255,255,255,.5)}
+  .num[hidden]{display:none}
+  @media (max-width:520px){
+    header{padding-top:max(12px,env(safe-area-inset-top))}
+    .hd{padding:14px 14px 12px;border-radius:16px}
+    h1{font-size:18px}.sub{font-size:12.5px}.num b{font-size:36px}
+  }
+
+  /* 대화 */
+  main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 0 8px}
+  .msg{margin:0 0 14px;display:flex;animation:in .22s ease-out}
+  @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .bot{font-size:15.5px;line-height:1.65;max-width:86%;color:rgba(255,255,255,.9);white-space:pre-wrap}
+  .me{margin-left:auto;background:rgba(122,156,240,.26);border:1px solid rgba(150,180,255,.22);color:#fff;border-radius:18px 18px 5px 18px;padding:10px 14px;font-size:15px;line-height:1.55;max-width:78%;white-space:pre-wrap;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 4px 12px rgba(0,0,0,.18)}
+  .bot.err{color:#f3c9a8}
+  @media (max-width:520px){.bot{font-size:14.5px}.me{font-size:14px;padding:9px 12px}}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 16px}
+  .chip{font:inherit;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 14px;font-size:13.5px;color:rgba(255,255,255,.82);cursor:pointer;transition:background .15s}
+  .chip:hover{background:rgba(255,255,255,.13)}
+  .chip.on{background:#eef0f3;color:#16181d;border-color:#eef0f3;font-weight:600}
+  .chips.used .chip:not(.on){opacity:.35;pointer-events:none}
+  .chips.used .chip.on{pointer-events:none}
+  .dots{display:flex;gap:5px;padding:8px 2px}
+  .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55);animation:blink 1.2s infinite}
+  .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+  /* 정리 카드 */
+  .card{padding:16px 18px;margin:2px 0 16px;animation:in .22s ease-out}
+  .card .k{font-size:12px;color:rgba(255,255,255,.5);margin-bottom:6px;letter-spacing:.02em}
+  .card .q{font-size:15.5px;line-height:1.7;font-weight:500;color:#fff;white-space:pre-wrap}
+  .card textarea{width:100%;min-height:96px;resize:vertical;font:inherit;font-size:15px;line-height:1.65;color:#fff;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:10px 12px;outline:none}
+  .card textarea:focus{border-color:rgba(157,184,255,.6)}
+  .btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .b1,.b2{font:inherit;border-radius:10px;padding:10px 18px;font-size:14px;cursor:pointer}
+  .b1{background:linear-gradient(180deg,#f6f7f9,#e3e6ea);color:#16181d;font-weight:700;border:0;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  .b2{color:rgba(255,255,255,.82);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+  .b1:disabled,.b2:disabled{opacity:.5;cursor:default}
+  .card.sealed .btns{display:none}
+  .done{display:flex;gap:9px;align-items:flex-start;font-size:14.5px;line-height:1.6;color:rgba(255,255,255,.82);margin:0 0 18px;animation:in .22s ease-out}
+  .done .ck{flex:none;width:20px;height:20px;border-radius:50%;background:#eef0f3;color:#16181d;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+  .more{font:inherit;color:#9db8ff;background:none;border:0;padding:0;cursor:pointer;font-size:14.5px}
+  hr.turn{border:0;border-top:1px solid rgba(255,255,255,.08);margin:6px 0 20px}
+
+  /* 입력 */
+  footer{flex:none;padding:10px 0 max(16px,env(safe-area-inset-bottom))}
+  .inp{display:flex;gap:8px;align-items:flex-end;padding:8px 8px 8px 16px;border-radius:16px}
+  .inp textarea{flex:1;border:0;outline:none;background:transparent;color:#fff;font:inherit;font-size:16px;line-height:1.5;resize:none;max-height:140px;padding:6px 0}
+  .inp textarea::placeholder{color:rgba(255,255,255,.42)}
+  .send{flex:none;width:36px;height:36px;border-radius:10px;border:0;background:#eef0f3;color:#16181d;font-size:17px;font-weight:700;cursor:pointer}
+  .send:disabled{opacity:.35;cursor:default}
+  .fine{color:rgba(255,255,255,.38);font-size:11.5px;text-align:center;margin-top:9px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><div class="col"><div class="hd glass">
+    <div class="l">
+      <div class="top"><div class="dmark">D</div><span class="badge" id="who"></span></div>
+      <h1>Ideas for Home</h1>
+      <div class="sub">생각나는 대로 말씀해 주세요. 글로 옮기는 건 같이 할게요.</div>
+    </div>
+    <div class="num" id="num" hidden><b id="cnt">0</b><small>남긴 이야기</small></div>
+  </div></div></header>
+
+  <main id="scroll"><div class="col" id="log"></div></main>
+
+  <footer><div class="col">
+    <div class="inp glass">
+      <textarea id="box" rows="1" maxlength="400" placeholder="편하게 적어주세요"></textarea>
+      <button class="send" id="send" aria-label="보내기" disabled>↑</button>
+    </div>
+    <div class="fine">AI가 받아 적어 정리를 돕고, 답변은 다시필이 직접 드립니다.</div>
+  </div></footer>
+</div>
+
+<script>
+const APP_VER = '2026-12-04-ideas1';
+const API = 'https://script.google.com/macros/s/AKfycbz9PioZnIm8YM6fMwJyouAUkZDb8BbwOMVGmL40ervu04OayMrZq2vEa_soWzJKRT66/exec';
+const KEY = new URLSearchParams(location.search).get('c') || '';
+const START_CHIPS = ['조명', '수납', '색감·분위기', '지금 불편한 점'];
+
+const $ = (id) => document.getElementById(id);
+const log = $('log'), box = $('box'), send = $('send'), scroller = $('scroll');
+let turns = [];        // 이번 이야기의 주고받은 말 {who:'me'|'bot', text}
+let busy = false;
+let 이름 = '';
+let 남긴수 = null;
+
+// ── 서버 ──
+async function call(action, extra) {
+  const res = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // 미리 묻기(preflight) 없이 보내려고
+    body: JSON.stringify(Object.assign({ action, c: KEY }, extra || {}))
+  });
+  return res.json();
+}
+
+// ── 그리기 ──
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function down() { requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; }); }
+function botSay(text, cls) {
+  const m = el('div', 'msg'); m.appendChild(el('div', 'bot' + (cls ? ' ' + cls : ''), text));
+  log.appendChild(m); down(); return m;
+}
+function meSay(text) {
+  const m = el('div', 'msg'); m.appendChild(el('div', 'me', text));
+  log.appendChild(m); down();
+}
+function chips(list, onPick) {
+  if (!list || !list.length) return;
+  const wrap = el('div', 'chips');
+  list.forEach((t) => {
+    const b = el('button', 'chip', t);
+    b.type = 'button';
+    b.onclick = () => {
+      if (busy || wrap.classList.contains('used')) return;
+      b.classList.add('on'); wrap.classList.add('used');
+      onPick(t);
+    };
+    wrap.appendChild(b);
+  });
+  log.appendChild(wrap); down();
+}
+function typing() {
+  const m = el('div', 'msg'); const d = el('div', 'dots');
+  d.innerHTML = '<i></i><i></i><i></i>'; m.appendChild(d);
+  log.appendChild(m); down(); return m;
+}
+function lockOldChips() { log.querySelectorAll('.chips:not(.used)').forEach((c) => c.classList.add('used')); }
+
+// ── 흐름 ──
+function greet(first) {
+  const 인사 = first
+    ? (이름 ? 이름 + ' 고객님, 안녕하세요.\n' : '안녕하세요.\n') + '우리 집에 바라는 점을 편하게 말씀해 주세요. 한두 마디여도 괜찮아요.'
+    : '또 남기실 이야기가 있으면 편하게 말씀해 주세요.';
+  turns = [{ who: 'bot', text: 인사 }];
+  botSay(인사);
+  chips(START_CHIPS, (t) => talk(t));
+}
+
+async function talk(text) {
+  text = String(text || '').trim();
+  if (!text || busy) return;
+  lockOldChips();
+  meSay(text);
+  turns.push({ who: 'me', text });
+  await ask();
+}
+
+async function ask() {
+  busy = true; refresh();
+  const dots = typing();
+  try {
+    const r = await call('idea_chat', { turns });
+    dots.remove();
+    if (!r.ok) throw new Error(r.error || '');
+    const a = r.reply;
+    turns.push({ who: 'bot', text: a.text });
+    botSay(a.text);
+    if (a.kind === 'confirm') confirmCard(a.summary);
+    else if (a.kind === 'defer') {
+      chips(a.chips && a.chips.length ? a.chips : ['같이 남기기', '괜찮아요'], (t) => {
+        if (t === '같이 남기기') confirmCard(a.summary);
+        else { meSay(t); turns.push({ who: 'me', text: t }); botSay('네, 다른 바라는 점이 있으면 편하게 말씀해 주세요.'); turns.push({ who: 'bot', text: '네, 다른 바라는 점이 있으면 편하게 말씀해 주세요.' }); }
+      });
+    } else chips(a.chips, (t) => talk(t));
+  } catch (e) {
+    dots.remove();
+    turns.pop();     // 못 받은 말은 다음에 다시 보냅니다
+    const m = botSay((e && e.message) && e.message !== 'Failed to fetch' ? e.message + '. 다시 보내 주세요.' : '잠시 연결이 원활하지 않아요. 다시 보내 주세요.', 'err');
+    const last = log.querySelectorAll('.me');
+    const 다시 = last.length ? last[last.length - 1].textContent : '';
+    if (다시) chips(['다시 보내기'], () => { m.remove(); turns.push({ who: 'me', text: 다시 }); ask(); });
+  } finally {
+    busy = false; refresh();
+  }
+}
+
+function confirmCard(summary) {
+  const card = el('div', 'card glass');
+  card.appendChild(el('div', 'k', '남길 내용'));
+  const q = el('div', 'q', summary); card.appendChild(q);
+  const btns = el('div', 'btns');
+  const ok = el('button', 'b1', '이대로 남기기'); ok.type = 'button';
+  const edit = el('button', 'b2', '고쳐 쓰기'); edit.type = 'button';
+  btns.append(ok, edit); card.appendChild(btns);
+  log.appendChild(card); down();
+
+  let ta = null;
+  edit.onclick = () => {
+    if (ta) return;
+    ta = el('textarea'); ta.value = q.textContent; ta.maxLength = 1000;
+    q.replaceWith(ta); ta.focus();
+    ok.textContent = '이렇게 남기기'; edit.remove();
+  };
+  ok.onclick = async () => {
+    const text = (ta ? ta.value : q.textContent).trim();
+    if (!text) return;
+    ok.disabled = true; ok.textContent = '남기는 중…';
+    try {
+      const r = await call('idea_save', { text });
+      if (r.ok) {
+        if (ta) { const nq = el('div', 'q', text); ta.replaceWith(nq); }
+        card.classList.add('sealed');
+        if (!r.again) { 남긴수 = (남긴수 || 0) + 1; showCount(); }
+        doneLine();
+      } else {
+        ok.disabled = false; ok.textContent = '다시 남기기';
+        botSay(r.alerted ? '남기지 못했어요. 말씀하신 내용은 다시필에 바로 전해 두었습니다.' : '남기지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'err');
+      }
+    } catch (e) {
+      ok.disabled = false; ok.textContent = '다시 남기기';
+      botSay('잠시 연결이 원활하지 않아요. 다시 눌러 주세요.', 'err');
+    }
+  };
+}
+
+function doneLine() {
+  const d = el('div', 'done');
+  d.appendChild(el('span', 'ck', '✓'));
+  const s = el('span');
+  s.appendChild(document.createTextNode('남겼습니다. 다시필 답변은 노션 「Ideas for Home」에서 보실 수 있어요.'));
+  s.appendChild(document.createElement('br'));
+  const more = el('button', 'more', '＋ 하나 더 남기기'); more.type = 'button';
+  more.onclick = () => { more.remove(); log.appendChild(el('hr', 'turn')); greet(false); box.focus(); };
+  s.appendChild(more); d.appendChild(s);
+  log.appendChild(d); down();
+  turns = [];
+}
+
+function showCount() {
+  if (남긴수 > 0) { $('cnt').textContent = 남긴수; $('num').hidden = false; }
+}
+
+// ── 입력창 ──
+function refresh() {
+  send.disabled = busy || !box.value.trim() || !KEY;
+}
+function grow() { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 140) + 'px'; }
+box.addEventListener('input', () => { grow(); refresh(); });
+box.addEventListener('keydown', (e) => {
+  // 한글 조합 중 Enter 는 글자 확정이지 보내기가 아닙니다
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia('(pointer:fine)').matches) {
+    e.preventDefault(); go();
+  }
+});
+send.onclick = go;
+function go() {
+  const t = box.value.trim();
+  if (!t || busy) return;
+  box.value = ''; grow(); refresh();
+  talk(t);
+}
+
+// ── 시작 ──
+(async function start() {
+  console.log('Ideas for Home', APP_VER);
+  if (!KEY) { botSay('링크가 올바르지 않습니다. 받으신 링크를 다시 눌러 주세요.', 'err'); box.disabled = true; return; }
+  try {
+    const r = await call('idea_hello');
+    if (!r.ok) { botSay((r.error || '열 수 없는 링크입니다') + '. 받으신 링크를 다시 눌러 주세요.', 'err'); box.disabled = true; return; }
+    이름 = r.name || '';
+    $('who').textContent = 이름 ? 이름 + ' 고객님' : '';
+    남긴수 = typeof r.count === 'number' ? r.count : null;
+    showCount();
+  } catch (e) { /* 인사 정보가 없어도 대화는 됩니다 */ }
+  greet(true);
+  refresh();
+})();
+</script>
+</body>
+</html>
