@@ -880,7 +880,7 @@ var LS_KEY = 'dsf_key', LS_OWNER = 'dsf_owner', LS_RECENT = 'dsf_recent';
 // 이 앱이 언제 것인지. 보고에 같이 실어 보냅니다.
 // 폰에 옛 앱이 남아 있으면 서버가 알림에서 그걸 짚어줍니다 —
 // 「왜 인원이 안 들어왔지」를 직원분께 물어보지 않기 위해서입니다.
-var APP_VER = '2026-12-07';
+var APP_VER = '2026-12-07b';
 
 var state = {
   sites: [], site: null, detail: null,
@@ -1295,6 +1295,7 @@ function loadSites() {
   show('scr-sites');
   document.getElementById('siteList').innerHTML = '<div class="spin"></div>';
   document.getElementById('sitesMeta').textContent = '불러오는 중…';
+  loadCal(true);   // 현장 목록을 기다리지 않고 같이 부릅니다
   // 8초가 넘어가면 고장난 줄 압니다. 기다리는 이유를 적어줍니다.
   var 깨우는중 = setTimeout(function () {
     var el = document.getElementById('sitesMeta');
@@ -1337,7 +1338,7 @@ function loadSites() {
     var owner = localStorage.getItem(LS_OWNER);
     document.getElementById('sitesMeta').textContent = '진행 중인 현장' + (owner ? ' · 접속 ' + owner : '');
     document.getElementById('sitesCount').textContent = state.sites.length;
-    loadCal(true);
+    calCardText();
   }).catch(function (e) {
     clearTimeout(깨우는중);
     if (String(e.message) === 'unauthorized') return;
@@ -1368,20 +1369,36 @@ function goSites() { loadSites(); }
 // 모양은 구글 캘린더 폰 「월」 보기 (대표 12/7 확인 — 시안/전체일정_2026-12-07).
 var CAL = { data: null, off: 0, sel: null, hide: {}, loading: false, err: '' };
 
+// 지난번 받은 달력을 이 기기에 둡니다 — 열자마자 그려 두고 뒤에서 새로 받습니다 (12/7 「처음 뜨는 데 오래 걸린다」)
+var LS_CAL = 'dsf_cal';
+function calRestore() {
+  if (CAL.data) return true;
+  try {
+    var v = JSON.parse(localStorage.getItem(LS_CAL) || 'null');
+    if (!v || !v.r || v.k !== localStorage.getItem(LS_KEY)) return false;   // 다른 키로 받은 것은 안 씁니다
+    v.r.today = calS(new Date());
+    CAL.data = v.r; CAL.받은때 = v.t; CAL.옛것 = true;
+    calCardText();
+    return true;
+  } catch (e) { return false; }
+}
 function loadCal(조용히) {
+  calRestore();
   if (CAL.loading) return;
   CAL.loading = true; CAL.err = '';
   api('getAllSchedule').then(function (r) {
     CAL.loading = false;
     if (!r.ok) throw new Error(r.error || '불러오지 못했습니다');
-    CAL.data = r;
+    CAL.data = r; CAL.옛것 = false;
     CAL.받은때 = Date.now();
+    try { localStorage.setItem(LS_CAL, JSON.stringify({ k: localStorage.getItem(LS_KEY), t: CAL.받은때, r: r })); } catch (e) { }
     calCardText();
     if (!document.getElementById('scr-cal').classList.contains('hide')) drawCal();
   }).catch(function (e) {
     CAL.loading = false;
-    CAL.err = String(e.message || e);
     if (String(e.message) === 'unauthorized') return;
+    if (CAL.data) return;   // 지난 자료로 그대로 둡니다
+    CAL.err = String(e.message || e);
     if (!조용히 || !document.getElementById('scr-cal').classList.contains('hide')) drawCal();
   });
 }
@@ -1399,9 +1416,10 @@ function calCardText() {
 function startCal() {
   CAL.off = 0; CAL.sel = null;
   show('scr-cal');
+  calRestore();
   if (CAL.data) drawCal(); else { drawCal(); loadCal(false); }
-  // 받아 둔 지 10분이 넘었으면 뒤에서 새로 받습니다
-  if (CAL.data && Date.now() - CAL.받은때 > 600000) loadCal(true);
+  // 지난번 것이거나 받아 둔 지 10분이 넘었으면 뒤에서 새로 받습니다
+  if (CAL.data && (CAL.옛것 || Date.now() - CAL.받은때 > 600000)) loadCal(true);
 }
 
 function calD(s) { var a = s.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
