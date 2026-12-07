@@ -467,6 +467,76 @@
     white-space:nowrap; padding-top:1px; }
   .oitem.on span { color:var(--txt4); text-decoration:line-through; }
   .oitem.on b { color:var(--txt4); }
+  /* ═════ 📅 전체 현장 일정 (12/7) — 구글 캘린더 폰 「월」 보기 모양 ═════ */
+  .calcard { justify-content:flex-start; }
+  .calcard .ic { font-size:20px; flex:none; }
+  .calcard .tx { flex:1; min-width:0; }
+  #scr-cal { margin:calc(-14px - env(safe-area-inset-top)) -14px calc(-24px - env(safe-area-inset-bottom));
+    min-height:100vh; display:flex; flex-direction:column; }
+  .ctop { display:flex; align-items:center; gap:10px; padding:calc(12px + env(safe-area-inset-top)) 14px 8px; }
+  .ctop .back { font-size:22px; color:var(--txt3); cursor:pointer; padding:0 4px 2px 0; }
+  .ctop .dmark { width:28px; height:28px; border-radius:9px; background:#16181d; color:#fff; font-size:17px; }
+  .ctop .mon { font-size:22px; font-weight:700; letter-spacing:-.5px; }
+  .ctop .yr { font-size:12px; color:var(--txt3); font-weight:600; margin-left:-4px; align-self:flex-end; padding-bottom:4px; }
+  .ctop .sp { flex:1; }
+  .ctop .tdy { width:34px; height:34px; border-radius:11px; border:1.5px solid var(--txt2); color:var(--txt);
+    display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; cursor:pointer; background:var(--card); }
+  .cpills { display:flex; gap:7px; overflow-x:auto; padding:2px 14px 9px; scrollbar-width:none; }
+  .cpills::-webkit-scrollbar, .csites::-webkit-scrollbar { display:none; }
+  .cpills b { flex:none; font-size:13px; font-weight:600; padding:6px 14px; border-radius:16px; border:1px solid var(--fieldbd);
+    color:var(--txt2); background:var(--card); cursor:pointer; }
+  .cpills b.on { background:rgba(47,111,237,.14); border-color:transparent; color:var(--accent); font-weight:800; }
+  .cpills i { flex:none; font-style:normal; font-size:13px; font-weight:800; color:var(--txt); align-self:center; padding:0 2px; }
+  .csites { display:flex; gap:6px; padding:0 14px 9px; overflow-x:auto; scrollbar-width:none; }
+  .csites b { flex:none; display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; padding:4px 10px 4px 8px;
+    border-radius:12px; background:var(--card); border:1px solid var(--cardbd); color:var(--txt2); cursor:pointer; }
+  .csites b i { width:9px; height:9px; border-radius:3px; }
+  .csites b.off { opacity:.35; }
+  .csheet { flex:1; display:flex; flex-direction:column; background:var(--card); border-top:1px solid var(--cardbd);
+    -webkit-backdrop-filter:blur(28px) saturate(190%); backdrop-filter:blur(28px) saturate(190%);
+    border-radius:20px 20px 0 0; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 -8px 24px rgba(16,18,22,.05); overflow:hidden; }
+  .cwhd { display:grid; grid-template-columns:repeat(7,1fr); font-size:11.5px; color:var(--txt3); text-align:center; padding:9px 0 7px;
+    border-bottom:1px solid var(--line); }
+  .cwhd .sun { color:#c0564f; } .cwhd .tw { color:var(--accent); font-weight:700; }
+  .cweeks { flex:1; }
+  .cwk { position:relative; border-bottom:1px solid var(--line); }
+  .cwk .cells { position:absolute; inset:0; display:grid; grid-template-columns:repeat(7,1fr); }
+  .cwk .cell { border-right:1px solid var(--line); cursor:pointer; }
+  .cwk .cell:last-child { border-right:none; }
+  .cwk .dn { font-size:12px; color:var(--txt); text-align:center; padding-top:3px; line-height:22px; }
+  .cwk .cell.sun .dn { color:#c0564f; }
+  .cwk .cell.oth .dn { color:var(--txt4); }
+  .cwk .cell.today .dn span { display:inline-block; width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff; font-weight:700; }
+  .cwk .cell.sel { background:rgba(47,111,237,.08); }
+  .gb { position:absolute; height:15px; border-radius:3px; font-size:10px; font-weight:600; letter-spacing:-.4px; line-height:15px;
+    color:#fff; padding:0 4px; white-space:nowrap; overflow:hidden; pointer-events:none; }
+  .gb.past { opacity:.55; }
+  .gb.out { background:var(--card) !important; border:1px solid; line-height:13px; }
+  .gb.late { box-shadow:0 0 0 1.5px #d5443c; }
+  .gb.hol { background:rgba(192,86,79,.13); color:#c0564f; font-weight:700; }
+  .gb.cl { border-top-left-radius:0; border-bottom-left-radius:0; }
+  .gb.cr { border-top-right-radius:0; border-bottom-right-radius:0; }
+  .gmore { position:absolute; font-size:10.5px; font-weight:700; color:var(--txt3); padding-left:5px; pointer-events:none; }
+  .cmsg { padding:40px 20px; text-align:center; font-size:12.5px; color:var(--txt3); line-height:1.7; }
+  .bs-dim { position:fixed; inset:0; background:rgba(16,18,22,.18); z-index:20; }
+  .bs { position:fixed; left:0; right:0; bottom:0; z-index:21; max-width:480px; margin:0 auto; max-height:62vh; overflow:auto;
+    background:var(--card); border:1px solid var(--cardbd); border-bottom:none; border-radius:22px 22px 0 0;
+    -webkit-backdrop-filter:blur(30px) saturate(190%); backdrop-filter:blur(30px) saturate(190%);
+    box-shadow:0 -10px 30px rgba(16,18,22,.16); padding:8px 0 calc(16px + env(safe-area-inset-bottom)); }
+  @media (prefers-color-scheme: dark) { .bs { background:rgba(30,33,38,.92); } }
+  .bs .grab { width:38px; height:4px; border-radius:2px; background:var(--dash); margin:0 auto 8px; }
+  .bs .hd2 { display:flex; align-items:baseline; gap:8px; padding:4px 18px 10px; }
+  .bs .hd2 .d { font-family:var(--didone); font-size:28px; font-weight:500; line-height:1; }
+  .bs .hd2 .w { font-size:12px; font-weight:700; color:var(--txt3); }
+  .bs .ev { display:flex; gap:11px; align-items:flex-start; padding:11px 18px; border-top:1px solid var(--line); }
+  .bs .ev .c { width:10px; height:10px; border-radius:3px; flex:none; margin-top:5px; }
+  .bs .ev .m { flex:1; min-width:0; }
+  .bs .ev .n { font-size:14.5px; font-weight:700; letter-spacing:-.2px; }
+  .bs .ev .s { font-size:12px; color:var(--txt3); margin-top:2px; }
+  .bs .ev .r { font-size:11.5px; color:var(--txt3); flex:none; margin-top:3px; }
+  .bs .ev .k { font-size:10px; font-weight:700; color:var(--txt3); border:1px solid var(--line); border-radius:5px; padding:0 5px; margin-left:6px; vertical-align:2px; }
+  .bs .ev .k.late { color:#d5443c; border-color:rgba(213,68,60,.4); }
+  .bs .ev.past { opacity:.5; }
 </style>
 </head>
 <body>
@@ -483,6 +553,24 @@
     </div>
   </div>
 
+  <!-- ═══ 화면 1-0: 전체 현장 일정 (12/7) ═══ -->
+  <div id="scr-cal" class="hide">
+    <div class="ctop">
+      <span class="back" onclick="closeDay();show('scr-sites')">‹</span>
+      <div class="dmark">D</div>
+      <div class="mon" id="calMon">—</div><div class="yr" id="calYr"></div>
+      <div class="sp"></div>
+      <div class="tdy" id="calToday" onclick="CAL.off=0;drawCal()" title="오늘로">—</div>
+    </div>
+    <div class="cpills" id="calPills"></div>
+    <div class="csites" id="calSites"></div>
+    <div class="csheet">
+      <div class="cwhd" id="calWhd"></div>
+      <div class="cweeks" id="calWeeks"><div class="spin"></div></div>
+    </div>
+  </div>
+  <div id="calBs"></div>
+
   <!-- ═══ 화면 1: 현장 선택 ═══ -->
   <div id="scr-sites" class="hide">
     <div class="hd">
@@ -494,6 +582,11 @@
       </div>
     </div>
     <div class="body">
+      <div class="sitecard calcard" style="margin-top:14px;" onclick="startCal()">
+        <div class="ic">📅</div>
+        <div class="tx"><div class="nm">전체 현장 일정</div><div class="st" id="calCardSub">모든 현장 일정을 달력 하나로</div></div>
+        <div class="go">›</div>
+      </div>
       <div id="siteList"><div class="spin"></div></div>
       <div class="codebox">진행 중인 현장만 표시됩니다<br>
         <span style="text-decoration:underline;cursor:pointer;" onclick="logout()">진입코드 변경</span></div>
@@ -787,7 +880,7 @@ var LS_KEY = 'dsf_key', LS_OWNER = 'dsf_owner', LS_RECENT = 'dsf_recent';
 // 이 앱이 언제 것인지. 보고에 같이 실어 보냅니다.
 // 폰에 옛 앱이 남아 있으면 서버가 알림에서 그걸 짚어줍니다 —
 // 「왜 인원이 안 들어왔지」를 직원분께 물어보지 않기 위해서입니다.
-var APP_VER = '2026-11-02';
+var APP_VER = '2026-12-07';
 
 var state = {
   sites: [], site: null, detail: null,
@@ -813,7 +906,7 @@ var state = {
 // 노션에 같은 일지가 26초 간격으로 두 개 생겼습니다.
 // 저장하는 요청은 결과를 못 받아도 다시 보내지 않습니다.
 var 읽기요청 = ['ping', 'getSites', 'getSiteDetail', 'getSpaces', 'getSiteOrders',
-               'getOrderItemsBatch', 'getGuide'];
+               'getOrderItemsBatch', 'getGuide', 'getAllSchedule'];
 var API_대기 = 25000;        // 읽기
 var API_대기_사진 = 90000;   // 사진 한 장
 var API_대기_저장 = 120000;  // 저장 — 사진 43장 첨부에 57초 걸린 적이 있습니다
@@ -835,7 +928,7 @@ function api(action, data, 남은시도) {
   var 잰때 = Date.now();
   var 읽기 = (읽기요청.indexOf(action) >= 0);
   var 제한 = (action === 'uploadPhoto') ? API_대기_사진
-           : (action === 'getSites' || action === 'getSiteOrders') ? API_대기_깨움
+           : (action === 'getSites' || action === 'getSiteOrders' || action === 'getAllSchedule') ? API_대기_깨움
            : (읽기 ? API_대기 : API_대기_저장);
   var 시도 = (남은시도 === undefined) ? (읽기 ? 2 : 1) : 남은시도;
 
@@ -881,7 +974,7 @@ function toast(msg) {
   setTimeout(function () { t.classList.remove('show'); }, 2200);
 }
 function show(id) {
-  ['scr-key','scr-sites','scr-mode','scr-form','scr-done','scr-survey','scr-spaces','scr-smemo','scr-sdone','scr-order','scr-guide'].forEach(function (s) {
+  ['scr-key','scr-cal','scr-sites','scr-mode','scr-form','scr-done','scr-survey','scr-spaces','scr-smemo','scr-sdone','scr-order','scr-guide'].forEach(function (s) {
     document.getElementById(s).classList.toggle('hide', s !== id);
   });
   window.scrollTo(0, 0);
@@ -1244,6 +1337,7 @@ function loadSites() {
     var owner = localStorage.getItem(LS_OWNER);
     document.getElementById('sitesMeta').textContent = '진행 중인 현장' + (owner ? ' · 접속 ' + owner : '');
     document.getElementById('sitesCount').textContent = state.sites.length;
+    loadCal(true);
   }).catch(function (e) {
     clearTimeout(깨우는중);
     if (String(e.message) === 'unauthorized') return;
@@ -1266,6 +1360,162 @@ function ddayText(start) {
   return n + '일차';
 }
 function goSites() { loadSites(); }
+
+// ═════════ 화면 1-0: 📅 전체 현장 일정 (2026-12-07) ═════════
+//
+// 직원들이 현장마다 일정을 한 곳에서 보게 — 구글 캘린더를 직원에게 공유하지 않아도 되게.
+// 서버(Schedule.gs 전체일정_응답)가 노션 공정표를 읽어 줍니다. 10분마다 새로. 고치는 건 노션에서.
+// 모양은 구글 캘린더 폰 「월」 보기 (대표 12/7 확인 — 시안/전체일정_2026-12-07).
+var CAL = { data: null, off: 0, sel: null, hide: {}, loading: false, err: '' };
+
+function loadCal(조용히) {
+  if (CAL.loading) return;
+  CAL.loading = true; CAL.err = '';
+  api('getAllSchedule').then(function (r) {
+    CAL.loading = false;
+    if (!r.ok) throw new Error(r.error || '불러오지 못했습니다');
+    CAL.data = r;
+    CAL.받은때 = Date.now();
+    calCardText();
+    if (!document.getElementById('scr-cal').classList.contains('hide')) drawCal();
+  }).catch(function (e) {
+    CAL.loading = false;
+    CAL.err = String(e.message || e);
+    if (String(e.message) === 'unauthorized') return;
+    if (!조용히 || !document.getElementById('scr-cal').classList.contains('hide')) drawCal();
+  });
+}
+
+// 카드 한 줄: 오늘 걸친 시공 일정 — 「오늘 금광 타일 · 쌍용 필름」
+function calCardText() {
+  var r = CAL.data, el = document.getElementById('calCardSub');
+  if (!r || !el) return;
+  var 오늘 = r.items.filter(function (x) { return x.s <= r.today && x.e >= r.today; });
+  var 쓴 = {}, 말 = [];
+  오늘.forEach(function (x) { var k = calTag(x.site) + ' ' + x.n; if (!쓴[k]) { 쓴[k] = 1; 말.push(k); } });
+  el.textContent = 말.length ? '오늘 ' + 말.slice(0, 3).join(' · ') + (말.length > 3 ? ' 외 ' + (말.length - 3) : '') : '오늘은 잡힌 공정이 없습니다';
+}
+
+function startCal() {
+  CAL.off = 0; CAL.sel = null;
+  show('scr-cal');
+  if (CAL.data) drawCal(); else { drawCal(); loadCal(false); }
+  // 받아 둔 지 10분이 넘었으면 뒤에서 새로 받습니다
+  if (CAL.data && Date.now() - CAL.받은때 > 600000) loadCal(true);
+}
+
+function calD(s) { var a = s.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
+function calS(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function calAdd(s, n) { var d = calD(s); d.setDate(d.getDate() + n); return calS(d); }
+function calDiff(a, b) { return Math.round((calD(b) - calD(a)) / 864e5); }
+var CAL_WK = '일월화수목금토';
+// 막대 앞 현장 이름 — 단지 이름(둘째 낱말). 「가천대」는 동부·쌍용 두 곳이라 첫 낱말로는 못 가릅니다.
+function calTag(site) { var t = String(site || '').split(' '); return t[1] || t[0]; }
+function calCol(site) {
+  var s = ((CAL.data && CAL.data.sites) || []).filter(function (x) { return x.n === site; })[0];
+  return s ? s.c : '#8a8f98';
+}
+function calShown() { return CAL.data.items.filter(function (e) { return !CAL.hide[e.site]; }); }
+
+function drawCal() {
+  var today = (CAL.data && CAL.data.today) || todayStr();
+  var t = calD(today), m0 = new Date(t.getFullYear(), t.getMonth() + CAL.off, 1);
+  document.getElementById('calMon').textContent = (m0.getMonth() + 1) + '월';
+  document.getElementById('calYr').textContent = m0.getFullYear();
+  document.getElementById('calToday').textContent = t.getDate();
+
+  var p = '';
+  for (var i = -1; i <= 5; i++) {
+    var m = new Date(t.getFullYear(), t.getMonth() + i, 1);
+    if (m.getMonth() === 0) p += '<i>' + m.getFullYear() + '</i>';
+    p += '<b class="' + (i === CAL.off ? 'on' : '') + '" onclick="CAL.off=' + i + ';drawCal()">' + (m.getMonth() + 1) + '월</b>';
+  }
+  document.getElementById('calPills').innerHTML = p;
+  var wh = '';
+  for (i = 0; i < 7; i++) wh += '<div class="' + (i === 0 ? 'sun' : '') + (CAL.off === 0 && i === t.getDay() ? ' tw' : '') + '">' + CAL_WK[i] + '</div>';
+  document.getElementById('calWhd').innerHTML = wh;
+
+  var box = document.getElementById('calWeeks');
+  if (!CAL.data) {
+    document.getElementById('calSites').innerHTML = '';
+    box.innerHTML = CAL.err
+      ? '<div class="cmsg">일정을 불러오지 못했습니다<br>' + esc(CAL.err) + '<br><br><a href="#" onclick="loadCal(false);drawCal();return false;">다시 시도</a></div>'
+      : '<div class="spin"></div><div class="cmsg" style="padding-top:0">노션 공정표를 읽는 중입니다</div>';
+    return;
+  }
+  document.getElementById('calSites').innerHTML = CAL.data.sites.map(function (s, k) {
+    return '<b class="' + (CAL.hide[s.n] ? 'off' : '') + '" onclick="calToggle(' + k + ')"><i style="background:' + s.c + '"></i>' + esc(s.n) + '</b>';
+  }).join('');
+
+  var HOL = CAL.data.hol || {};
+  var start = calAdd(calS(m0), -m0.getDay()), h = '';
+  var 칸높이 = Math.max(96, Math.floor((window.innerHeight - 210) / 6));
+  var 최대줄 = Math.max(2, Math.floor((칸높이 - 28) / 17));
+  for (var w = 0; w < 6; w++) {
+    var ws = calAdd(start, w * 7), we = calAdd(ws, 6);
+    var es = calShown().filter(function (e) { return e.e >= ws && e.s <= we; }).map(function (e) {
+      return { e: e, a: Math.max(0, calDiff(ws, e.s)), b: Math.min(6, calDiff(ws, e.e)) };
+    });
+    for (var h0 = 0; h0 < 7; h0++) { var hd = calAdd(ws, h0); if (HOL[hd]) es.push({ hol: HOL[hd], a: h0, b: h0 }); }
+    es.sort(function (x, y) { return ((y.hol ? 1 : 0) - (x.hol ? 1 : 0)) || (x.a - y.a) || ((y.b - y.a) - (x.b - x.a)); });
+    var lanes = [], 넘침 = [0, 0, 0, 0, 0, 0, 0];
+    es.forEach(function (x) {
+      for (var L = 0; ; L++) {
+        lanes[L] = lanes[L] || [];
+        var 빈 = true, c;
+        for (c = x.a; c <= x.b; c++) if (lanes[L][c]) 빈 = false;
+        if (빈) { for (c = x.a; c <= x.b; c++) lanes[L][c] = 1; x.L = L; break; }
+      }
+    });
+    var 보일줄 = lanes.length > 최대줄 ? 최대줄 - 1 : 최대줄;   // 모자라면 마지막 줄은 「+n」 자리
+    es.forEach(function (x) { if (x.L >= 보일줄) for (var c = x.a; c <= x.b; c++) 넘침[c]++; });
+    var cells = '';
+    for (var k = 0; k < 7; k++) {
+      var d = calAdd(ws, k), dd = calD(d);
+      cells += '<div class="cell' + ((k === 0 || HOL[d]) ? ' sun' : '') + (dd.getMonth() !== m0.getMonth() ? ' oth' : '')
+        + (d === today ? ' today' : '') + (d === CAL.sel ? ' sel' : '') + '" onclick="openDay(\'' + d + '\')"><div class="dn"><span>' + dd.getDate() + '</span></div></div>';
+    }
+    var bars = es.filter(function (x) { return x.L < 보일줄; }).map(function (x) {
+      var 자리 = 'left:calc(' + (x.a * 100 / 7) + '% + 2px);width:calc(' + ((x.b - x.a + 1) * 100 / 7) + '% - 4px);top:' + (28 + x.L * 17) + 'px;';
+      if (x.hol) return '<div class="gb hol" style="' + 자리 + '">' + esc(x.hol) + '</div>';
+      var e = x.e, out = (e.g === '납품' || e.g === '발주'), c = calCol(e.site);
+      return '<div class="gb' + (e.e < today ? ' past' : '') + (out ? ' out' : '') + (e.d ? ' late' : '') + (e.s < ws ? ' cl' : '') + (e.e > we ? ' cr' : '')
+        + '" style="' + 자리 + 'background:' + c + ';border-color:' + c + (out ? ';color:' + c : '') + '">' + esc(calTag(e.site) + ' · ' + e.n) + '</div>';
+    }).join('');
+    var more = 넘침.map(function (n, k) { return n ? '<div class="gmore" style="left:' + (k * 100 / 7) + '%;top:' + (28 + 보일줄 * 17) + 'px">+' + n + '</div>' : ''; }).join('');
+    h += '<div class="cwk" style="height:' + 칸높이 + 'px"><div class="cells">' + cells + '</div>' + bars + more + '</div>';
+  }
+  box.innerHTML = h;
+}
+
+function calToggle(k) { var n = CAL.data.sites[k].n; CAL.hide[n] = !CAL.hide[n]; drawCal(); }
+
+// 날짜를 누르면 그날 일정이 아래에서 올라옵니다 — 칸이 좁아 잘린 이름을 여기서 다 봅니다
+function openDay(d) {
+  if (!CAL.data) return;
+  CAL.sel = d; drawCal();
+  var today = CAL.data.today, hol = (CAL.data.hol || {})[d];
+  var es = calShown().filter(function (e) { return e.s <= d && e.e >= d; });
+  var 줄 = '';
+  if (hol) 줄 += '<div class="ev"><i class="c" style="background:#c0564f"></i><div class="m"><div class="n" style="color:#c0564f">' + esc(hol) + '</div><div class="s">공휴일</div></div></div>';
+  줄 += es.map(function (e) {
+    var len = calDiff(e.s, e.e) + 1;
+    return '<div class="ev' + (e.e < today ? ' past' : '') + '"><i class="c" style="background:' + calCol(e.site) + '"></i><div class="m">'
+      + '<div class="n">' + esc(e.n) + (e.g !== '시공' ? '<span class="k">' + esc(e.g) + '</span>' : '') + (e.d ? '<span class="k late">지연</span>' : '') + '</div>'
+      + '<div class="s">' + esc(e.site) + (e.p ? ' · ' + esc(e.p) : '') + (len > 1 ? ' · ' + 월일(e.s) + '~' + 월일(e.e) : '') + '</div></div>'
+      + '<div class="r">' + (len > 1 ? (calDiff(e.s, d) + 1) + '/' + len + '일' : '') + '</div></div>';
+  }).join('');
+  var dd = calD(d);
+  document.getElementById('calBs').innerHTML = '<div class="bs-dim" onclick="closeDay()"></div><div class="bs"><div class="grab"></div>'
+    + '<div class="hd2"><span class="d">' + dd.getDate() + '</span><span class="w">' + (dd.getMonth() + 1) + '월 ' + CAL_WK[dd.getDay()] + '요일' + (d === today ? ' · 오늘' : '') + '</span></div>'
+    + (줄 || '<div class="ev"><div class="s">일정 없음</div></div>') + '</div>';
+}
+function closeDay() {
+  var el = document.getElementById('calBs');
+  if (el) el.innerHTML = '';
+  if (CAL.sel) { CAL.sel = null; if (CAL.data) drawCal(); }
+}
+
 
 // ═════════ 화면 2: 보고 입력 ═════════
 function pickSite(id) {
