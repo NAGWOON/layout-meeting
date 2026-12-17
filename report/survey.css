@@ -479,3 +479,23 @@ h1 { font-size:30px; font-weight:600; letter-spacing:-.045em; line-height:1.15; 
 .notes li.whole { }
 .notes li .meta .wh { color:var(--ink2); font-weight:500; }
 .rgrid > .h small { font-size:11px; color:var(--faint); margin-left:4px; font-weight:400; }
+
+/* 12/17 맞춤법·문장 다듬기 — 고칠 안만 보이고, 고른 줄만 바뀜 */
+.s4top { display:flex; align-items:flex-start; gap:16px; margin-bottom:20px; }
+.s4top .s4lead { flex:1; margin:0; padding-top:7px; }
+.polishbtn { flex:none; }
+.polishbtn .spin { width:13px; height:13px; margin-right:2px; }
+.polishbar { display:flex; align-items:center; gap:10px; margin:-8px 0 18px; padding:10px 12px 10px 14px; border-radius:12px; background:var(--tint); font-size:13.5px; color:var(--ink2); }
+.polishbar b { color:var(--ink); font-weight:600; }
+.polishbar .sp { flex:1; }
+.polishbar button { height:30px; padding:0 12px; border-radius:8px; font-size:13px; }
+.polishbar .go { background:var(--ink); color:#fff; font-weight:500; }
+.polishbar .go:hover { opacity:.9; }
+.polishbar .ghost:hover { background:#fff; }
+.rgrid .c.fix { background:#fafbfc; }
+.rgrid .fixwas { display:block; font-size:12.5px; color:var(--faint); text-decoration:line-through; text-decoration-color:#d4d7db; margin-bottom:3px; }
+.rgrid .fixnew u { text-decoration:none; background:linear-gradient(transparent 62%, #dbe7ff 62%); }
+.rgrid .fixcut { display:block; font-size:12.5px; color:#9a3412; margin-top:3px; }
+.rgrid .fixact { display:flex; gap:4px; margin-top:6px; }
+.rgrid .fixact button { height:26px; padding:0 10px; border-radius:7px; font-size:12.5px; color:var(--ink2); background:#fff; box-shadow:0 0 0 1px var(--line); }
+.rgrid .fixact button.yes { background:var(--ink); color:#fff; box-shadow:none; }
