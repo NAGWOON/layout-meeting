@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17h';
+var VER = '2026-12-17i';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -32,12 +32,15 @@ var DEST = {
   '설비 위치': '실측 사진에 표기 · 운영 페이지 표에 · 보고서에 들어감'
 };
 var SEED_TAGS = ['철거비 영향', '이동 여부 확인', '자재 확인', '하자·누수 흔적'];
+// 마무리 — 집 전체 메모는 공간 이름 「공통」 으로 같은 메모 목록에 둡니다 (내용이 한 곳에만 있게)
+var COMMON = '공통';
+var COMMON_TAGS = ['단열', '확장', '샷시', '난방·배관', '전기', '층간소음', '관리규약·공사시간'];
 var EXTRA_SPACES = ['드레스룸', '대피공간', '주방 발코니', '세탁실', '복도', '침실 3', '분전함 통신함', '실외기실', '기타'];
 
 var S = {
   site: Q.get('site') || '', siteName: '', date: Q.get('date') || '', mode: '',
   photos: [], doc: null, step: 1, sel: [], anchor: null, filter: 'unsorted', open: null, fsel: [],
-  cur: null, idx: 0, phrases: [], tags: SEED_TAGS.slice(), curType: '알고 계셔야 할 것', curTag: '', menuFor: null, defaultSpaces: [], lastSpaces: [], surveys: [], photoRoot: ''
+  cur: null, idx: 0, phrases: [], tags: SEED_TAGS.slice(), curType: '알고 계셔야 할 것', curTag: '', menuFor: null, menuCtx: 'memo', cType: '알고 계셔야 할 것', cTag: '', defaultSpaces: [], lastSpaces: [], surveys: [], photoRoot: ''
 };
 
 // ═════════ 서버 ═════════
@@ -374,7 +377,7 @@ function tiffTime(v, t) {
 function orgLoad() {
   show('vOrg');
   $('orgTitle').textContent = md(S.date) + ' 실측'; $('orgSub').textContent = '불러오는 중…';
-  ['s1', 's2', 's3'].forEach(function (s) { $(s).classList.add('hide'); });
+  ['s1', 's2', 's3', 's4'].forEach(function (s) { $(s).classList.add('hide'); });
   api('surveyLoad', { sitePageId: S.site, date: S.date }, 60000).then(function (r) {
     S.photos = r.photos || [];
     if (r.siteName && !S.siteName) { S.siteName = r.siteName.replace(/\s*PROJECT\s*$/, ''); $('sideSite').textContent = $('crumbSite').textContent = S.siteName; }
@@ -435,19 +438,22 @@ function counts() {
   var t = S.photos.filter(function (p) { return p.time; });
   $('orgSub').textContent = S.siteName + ' · 사진 ' + S.photos.length + '장' + (t.length ? ' · ' + t[0].time.slice(0, 5) + '–' + t[t.length - 1].time.slice(0, 5) + ' 촬영' : '') +
     (d.status === '반영함' ? ' · 반영함' : '');
-  $('nextBtn').textContent = S.step < 3 ? '다음 단계' : (d.status === '반영함' ? '다시 반영하기' : '반영하기');
+  var dec = d.notes.filter(function (n) { return n.type === '정해야 할 것' && String(n.text || '').trim(); });
+  $('c4').textContent = dec.length ? dec.filter(function (n) { return String(n.opinion || '').trim(); }).length + '/' + dec.length : '';
+  $('nextBtn').textContent = S.step < 4 ? '다음 단계' : (d.status === '반영함' ? '다시 반영하기' : '반영하기');
   if ($('fU')) { $('fU').textContent = S.photos.length - sorted; $('fA').textContent = S.photos.length; }
 }
 function orgDraw() {
-  ['s1', 's2', 's3'].forEach(function (s, i) { $(s).classList.toggle('hide', S.step !== i + 1); });
+  ['s1', 's2', 's3', 's4'].forEach(function (s, i) { $(s).classList.toggle('hide', S.step !== i + 1); });
   Array.prototype.forEach.call($('steps').children, function (b) { b.classList.toggle('on', +b.dataset.step === S.step); });
   counts();
   if (S.step === 1) draw1();
   if (S.step === 2) draw2();
   if (S.step === 3) draw3();
+  if (S.step === 4) draw4();
 }
 $('steps').onclick = function (e) { var b = e.target.closest('button'); if (b) { S.step = +b.dataset.step; orgDraw(); } };
-$('nextBtn').onclick = function () { if (S.step < 3) { S.step++; orgDraw(); } else openApply(); };
+$('nextBtn').onclick = function () { if (S.step < 4) { S.step++; orgDraw(); } else openApply(); };
 
 // ── 1. 공간 ──
 function draw1() {
@@ -711,26 +717,30 @@ function placeMenu(m, anchor) {
 }
 function closeMenus() {
   ['typeMenu', 'tagMenu', 'photoMenu'].forEach(function (k) { $(k).classList.add('hide'); });
-  ['typeBtn', 'tagBtn'].forEach(function (k) { $(k).classList.remove('open'); });
+  ['typeBtn', 'tagBtn', 'cTypeBtn', 'cTagBtn'].forEach(function (k) { $(k).classList.remove('open'); });
   S.menuFor = null;
 }
-function openTypeMenu(anchor, noteId) {
-  closeMenus(); S.menuFor = noteId || null;
-  var cur = noteId ? noteById(noteId).type : S.curType;
+function openTypeMenu(anchor, noteId, ctx) {
+  closeMenus(); S.menuFor = noteId || null; S.menuCtx = ctx || 'memo';
+  var cur = noteId ? noteById(noteId).type : (S.menuCtx === 'common' ? S.cType : S.curType);
   $('typeMenu').innerHTML = '<div class="mhead">어떤 메모인가요</div>' + TYPES.map(function (t) {
     return '<div class="it' + (t === cur ? ' cur' : '') + '" data-v="' + esc(t) + '"><div class="t"><b>' + esc(lab(t)) + '</b><small>' + esc(DEST[t]) + '</small></div>' + ICON.check + '</div>';
   }).join('');
   $('typeMenu').querySelectorAll('.ic').forEach(function (x) { x.classList.add('ck'); });
-  if (!noteId) $('typeBtn').classList.add('open');
+  if (!noteId) anchor.classList.add('open');
   placeMenu($('typeMenu'), anchor);
-  S.menuFor = noteId || null;
+  S.menuFor = noteId || null; S.menuCtx = ctx || 'memo';
 }
 $('typeMenu').onclick = function (e) {
   var it = e.target.closest('[data-v]'); if (!it) return;
-  if (S.menuFor) { var n = noteById(S.menuFor); if (n) { n.type = it.dataset.v; touch(); drawNotes(); } }
-  else { S.curType = it.dataset.v; drawPick(); }
-  closeMenus(); $('noteIn').focus();
+  var ctx = S.menuCtx;
+  if (S.menuFor) { var n = noteById(S.menuFor); if (n) { n.type = it.dataset.v; touch(); redrawNotes(); } }
+  else if (ctx === 'common') S.cType = it.dataset.v;
+  else S.curType = it.dataset.v;
+  closeMenus(); redrawNotes(); focusIn(ctx);
 };
+function redrawNotes() { if (S.step === 4) draw4(); else { drawNotes(); drawPick(); } }
+function focusIn(ctx) { var el = $(ctx === 'common' ? 'comIn' : 'noteIn'); if (el && el.offsetParent) el.focus(); }
 // 적은 메모의 사진 바꾸기 — 이 공간 사진 중에서 고르거나 「사진 없이」 (12/17 대표)
 function openPhotoMenu(anchor, noteId) {
   closeMenus(); var n = noteById(noteId), sp = curSpace(); if (!n || !sp) return;
@@ -749,31 +759,32 @@ $('photoMenu').onclick = function (e) {
   closeMenus(); drawViewer(); drawNotes();
 };
 var tagI = -1;
-function openTagMenu(anchor, noteId) {
-  closeMenus(); S.menuFor = noteId || null; tagI = -1;
+function openTagMenu(anchor, noteId, ctx) {
+  closeMenus(); S.menuFor = noteId || null; S.menuCtx = ctx || 'memo'; tagI = -1;
   $('tagQ').value = '';
   drawTagList();
-  if (!noteId) $('tagBtn').classList.add('open');
+  if (!noteId) anchor.classList.add('open');
   placeMenu($('tagMenu'), anchor);
-  S.menuFor = noteId || null;
+  S.menuFor = noteId || null; S.menuCtx = ctx || 'memo';
   $('tagQ').focus();
 }
 function tagRows() {
   var q = $('tagQ').value.trim();
   var rows = [{ k: 'none' }];
-  S.tags.filter(function (t) { return !q || t.indexOf(q) >= 0; }).forEach(function (t) { rows.push({ k: 'tag', v: t }); });
-  if (q && S.tags.indexOf(q) < 0) rows.push({ k: 'make', v: q });
+  var all = S.menuCtx === 'common' ? COMMON_TAGS.concat(S.tags.filter(function (t) { return COMMON_TAGS.indexOf(t) < 0; })) : S.tags;
+  all.filter(function (t) { return !q || t.indexOf(q) >= 0; }).forEach(function (t) { rows.push({ k: 'tag', v: t, fixed: S.tags.indexOf(t) < 0 }); });
+  if (q && all.indexOf(q) < 0) rows.push({ k: 'make', v: q });
   return rows;
 }
 function drawTagList() {
-  var cur = S.menuFor ? (noteById(S.menuFor).tag || '') : S.curTag;
+  var cur = S.menuFor ? (noteById(S.menuFor).tag || '') : (S.menuCtx === 'common' ? S.cTag : S.curTag);
   var rows = tagRows();
   $('tagList').innerHTML = rows.map(function (r, i) {
     var on = i === tagI ? ' on' : '';
     if (r.k === 'none') return '<div class="it none' + (cur ? '' : ' cur') + on + '" data-i="' + i + '"><div class="t"><b>옵션 없음</b></div>' + ICON.check + '</div>';
     if (r.k === 'make') return '<div class="it make' + on + '" data-i="' + i + '"><div class="t"><b>새로 만들기 <em>' + esc(r.v) + '</em></b></div></div>';
     return '<div class="it' + (r.v === cur ? ' cur' : '') + on + '" data-i="' + i + '"><div class="t"><b>' + esc(r.v) + '</b></div>' + ICON.check +
-      '<button class="del" data-del title="목록에서 빼기">' + ICON.x + '</button></div>';
+      (r.fixed ? '' : '<button class="del" data-del title="목록에서 빼기">' + ICON.x + '</button>') + '</div>';
   }).join('');
   $('tagList').querySelectorAll('.it > .ic').forEach(function (x) { x.classList.add('ck'); });
 }
@@ -786,16 +797,18 @@ function pickTag(i) {
   var r = tagRows()[i]; if (!r) return;
   var v = r.k === 'none' ? '' : r.v;
   if (r.k === 'make') { S.tags.push(v); saveTags(); }
-  if (S.menuFor) { var n = noteById(S.menuFor); if (n) { n.tag = v; touch(); drawNotes(); } }
-  else { S.curTag = v; drawPick(); }
-  closeMenus(); $('noteIn').focus();
+  var ctx = S.menuCtx;
+  if (S.menuFor) { var n = noteById(S.menuFor); if (n) { n.tag = v; touch(); } }
+  else if (ctx === 'common') S.cTag = v;
+  else S.curTag = v;
+  closeMenus(); redrawNotes(); focusIn(ctx);
 }
 $('tagList').onclick = function (e) {
   var it = e.target.closest('[data-i]'); if (!it) return;
   var r = tagRows()[+it.dataset.i];
   if (e.target.closest('[data-del]')) {
     if (!confirm('「' + r.v + '」 옵션을 목록에서 뺄까요? 이미 적은 메모의 옵션은 그대로 남습니다.')) return;
-    S.tags.splice(S.tags.indexOf(r.v), 1); saveTags(); if (S.curTag === r.v) S.curTag = ''; drawTagList(); drawPick(); return;
+    S.tags.splice(S.tags.indexOf(r.v), 1); saveTags(); if (S.curTag === r.v) S.curTag = ''; if (S.cTag === r.v) S.cTag = ''; drawTagList(); redrawNotes(); return;
   }
   pickTag(+it.dataset.i);
 };
@@ -804,12 +817,12 @@ $('tagQ').addEventListener('keydown', function (e) {
   var n = tagRows().length;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); tagI = (tagI + (e.key === 'ArrowDown' ? 1 : -1) + n) % n; drawTagList(); return; }
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); pickTag(tagI >= 0 ? Math.min(tagI, n - 1) : (this.value.trim() ? n - 1 : 0)); return; }
-  if (e.key === 'Escape') { closeMenus(); $('noteIn').focus(); }
+  if (e.key === 'Escape') { var ctx = S.menuCtx; closeMenus(); focusIn(ctx); }
 });
 $('typeBtn').onclick = function () { if (this.classList.contains('open')) closeMenus(); else openTypeMenu(this); };
 $('tagBtn').onclick = function () { if (this.classList.contains('open')) closeMenus(); else openTagMenu(this); };
 document.addEventListener('mousedown', function (e) {
-  if (e.target.closest('.menu') || e.target.closest('.pick') || e.target.closest('[data-mt]') || e.target.closest('[data-mg]') || e.target.closest('[data-mp]')) return;
+  if (e.target.closest('.menu') || e.target.closest('.pick') || e.target.closest('[data-mt]') || e.target.closest('[data-mg]') || e.target.closest('[data-mp]') || e.target.closest('[data-ct]')) return;
   closeMenus();
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenus(); });
@@ -837,8 +850,8 @@ $('notes').onclick = function (e) {
   }
 };
 // 적은 메모 고치기 — 「고치기」 또는 글자 두 번 누르기. Enter 저장 · Esc 취소 · 다 지우면 메모 지움 (12/17 대표)
-function editNote(li, n) {
-  var tx = li.querySelector('.tx'); if (!tx || tx.querySelector('textarea')) return;
+function editNote(li, n, after) {
+  var tx = li.querySelector('.tx, .ed'); if (!tx || tx.querySelector('textarea')) return;
   li.classList.add('editing');
   tx.innerHTML = '<textarea rows="1"></textarea>';
   var ta = tx.querySelector('textarea'); ta.value = n.text;
@@ -850,9 +863,9 @@ function editNote(li, n) {
     var v = ta.value.replace(/\s+/g, ' ').trim();
     if (keep && v !== n.text) {
       if (!v) S.doc.notes.splice(S.doc.notes.indexOf(n), 1); else n.text = v;
-      touch(); draw3list(); drawViewer();
+      touch(); if (S.step === 3) { draw3list(); drawViewer(); }
     }
-    drawNotes();
+    if (after) after(); else drawNotes();
   };
   ta.addEventListener('input', fit);
   ta.addEventListener('keydown', function (e) {
@@ -901,6 +914,121 @@ document.addEventListener('keydown', function (e) {
   var a = document.activeElement; if (a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA')) return;
   if (e.key === 'ArrowLeft') step3(-1);
   if (e.key === 'ArrowRight') step3(1);
+});
+
+// ── 4. 마무리 ──
+function spaceOrder() { var o = {}; o[COMMON] = -1; S.doc.spaces.forEach(function (s, i) { o[s.name] = i; }); return o; }
+function rowsOf(type) {
+  var o = spaceOrder();
+  return S.doc.notes.filter(function (n) { return n.type === type && String(n.text || '').trim(); })
+    .sort(function (a, b) { return (o[a.space] == null ? 999 : o[a.space]) - (o[b.space] == null ? 999 : o[b.space]); });
+}
+function spCell(n) {
+  var sp = n.space === COMMON ? '공통' + (n.tag ? ' · ' + n.tag : '') : n.space;
+  return '<div class="c sp" data-go title="메모 단계에서 보기">' + esc(sp) + '</div>';
+}
+function txCell(n) {
+  var tg = n.tag && n.space !== COMMON ? ' <span class="tg">(' + esc(n.tag) + ')</span>' : '';
+  return '<div class="c ed" data-ed>' + esc(n.text) + tg + '</div>';
+}
+function xCell() { return '<div class="c x"><button data-del aria-label="이 줄 빼기">' + ICON.x + '</button></div>'; }
+function draw4() {
+  var dec = rowsOf('정해야 할 것'), know = rowsOf('알고 계셔야 할 것');
+  $('dN').textContent = '보고서 「정할 것」 표 · ' + dec.length + '줄';
+  $('kN').textContent = '보고서 「알고 계셔야 할 것」 표 · ' + know.length + '줄';
+  $('decRows').innerHTML = '<div class="h">공간</div><div class="h">정할 것</div><div class="h">다시필 의견</div><div class="h"></div>' +
+    (dec.length ? dec.map(function (n) {
+      return '<div class="row" data-id="' + n.id + '">' + spCell(n) + txCell(n) +
+        '<div class="c op"><input type="text" data-op value="' + esc(n.opinion || '') + '" placeholder="의견 적기" aria-label="다시필 의견"></div>' + xCell() + '</div>';
+    }).join('') : '<div class="empty">메모 단계에서 「고객과 결정」으로 적은 줄이 여기 모입니다.</div>');
+  $('knowRows').innerHTML = '<div class="h">공간</div><div class="h">내용</div><div class="h"></div>' +
+    (know.length ? know.map(function (n) {
+      return '<div class="row" data-id="' + n.id + '">' + spCell(n) + txCell(n) + xCell() + '</div>';
+    }).join('') : '<div class="empty">메모 단계에서 「고객 안내」로 적은 줄이 여기 모입니다.</div>');
+  drawCommon();
+  counts();
+}
+function drawCommon() {
+  var list = S.doc.notes.filter(function (n) { return n.space === COMMON; });
+  $('comNotes').innerHTML = list.length ? list.map(function (n) {
+    return '<li data-id="' + n.id + '"><div class="tx">' + esc(n.text) + '</div>' +
+      '<div class="meta"><button data-mt data-ct>' + esc(lab(n.type)) + '</button><i>·</i>' +
+      (n.tag ? '<button data-mg data-ct>' + esc(n.tag) + '</button>' : '<button data-mg data-ct class="addtag">+ 주제</button>') +
+      '<i>·</i><button data-edit>고치기</button></div>' +
+      '<button class="x" data-del aria-label="지우기">' + ICON.x + '</button></li>';
+  }).join('') : '<li class="emptynote">단열·확장·샷시처럼 한 공간에 묶이지 않는 이야기를 적으세요.<br>고객 안내·고객과 결정으로 적으면 왼쪽 표에도 「공통」으로 들어갑니다.</li>';
+  $('cTypeTx').textContent = lab(S.cType);
+  $('cTagTx').textContent = S.cTag || '주제';
+  $('cTagBtn').classList.toggle('has', !!S.cTag);
+  $('comHint').textContent = lab(S.cType) + ' — ' + DEST[S.cType];
+}
+// 표 — 글자 누르면 고치기 · 공간 누르면 메모 단계로 · × 빼기 · 의견은 바로 저장
+['decRows', 'knowRows'].forEach(function (k) {
+  $(k).addEventListener('click', function (e) {
+    var row = e.target.closest('[data-id]'); if (!row) return;
+    var n = noteById(row.dataset.id); if (!n) return;
+    if (e.target.closest('[data-del]')) { S.doc.notes.splice(S.doc.notes.indexOf(n), 1); touch(); draw4(); return; }
+    if (e.target.closest('[data-go]')) {
+      if (n.space === COMMON) { $('comIn').focus(); return; }
+      S.step = 3; S.cur = n.space; var sp = curSpace(); S.idx = sp && n.photoId ? Math.max(0, sp.photoIds.indexOf(n.photoId)) : 0; orgDraw(); return;
+    }
+    var ed = e.target.closest('[data-ed]');
+    if (ed && !e.target.closest('textarea')) editNote(row, n, draw4);
+  });
+  $(k).addEventListener('change', function (e) {
+    var inp = e.target.closest('[data-op]'); if (!inp) return;
+    var n = noteById(inp.closest('[data-id]').dataset.id); if (!n) return;
+    n.opinion = inp.value.replace(/\s+/g, ' ').trim(); touch();
+  });
+  $(k).addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing && e.target.closest('[data-op]')) { e.preventDefault(); e.target.blur(); }
+  });
+});
+// 줄 추가 — 공간 고르고 한 줄
+Array.prototype.forEach.call(document.querySelectorAll('.addrow'), function (b) {
+  b.onclick = function () {
+    var grid = b.previousElementSibling, type = b.dataset.add;
+    if (grid.querySelector('.newrow')) { grid.querySelector('.newrow input').focus(); return; }
+    var opts = [COMMON].concat(S.doc.spaces.map(function (s) { return s.name; }));
+    var el = document.createElement('div'); el.className = 'newrow';
+    el.innerHTML = '<select aria-label="공간">' + opts.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>' +
+      '<input type="text" placeholder="' + (type === '정해야 할 것' ? '정할 것' : '알고 계셔야 할 것') + ' — Enter로 추가, Esc로 닫기" aria-label="내용">';
+    grid.appendChild(el);
+    var inp = el.querySelector('input'); inp.focus();
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { el.remove(); return; }
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      var t = inp.value.trim(); if (!t) return;
+      S.doc.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: t, type: type, tag: '', space: el.querySelector('select').value, photoId: null, at: new Date().toISOString() });
+      touch(); draw4();
+      var again = $(type === '정해야 할 것' ? 'decRows' : 'knowRows').nextElementSibling; if (again) again.click();
+    });
+  };
+});
+// 공통 사항 입력부
+$('cTypeBtn').onclick = function () { if (this.classList.contains('open')) closeMenus(); else openTypeMenu(this, null, 'common'); };
+$('cTagBtn').onclick = function () { if (this.classList.contains('open')) closeMenus(); else openTagMenu(this, null, 'common'); };
+$('comIn').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault();
+  var t = this.value.trim(); if (!t) return;
+  S.doc.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: t, type: S.cType, tag: S.cTag, space: COMMON, photoId: null, at: new Date().toISOString() });
+  this.value = ''; S.cTag = '';
+  touch(); draw4();
+  var ul = $('comNotes'); ul.scrollTop = ul.scrollHeight;
+});
+$('comNotes').addEventListener('click', function (e) {
+  var li = e.target.closest('li[data-id]'); if (!li) return;
+  var n = noteById(li.dataset.id); if (!n) return;
+  if (e.target.closest('[data-del]')) { S.doc.notes.splice(S.doc.notes.indexOf(n), 1); touch(); draw4(); return; }
+  if (e.target.closest('[data-mt]')) { openTypeMenu(e.target.closest('[data-mt]'), n.id, 'common'); return; }
+  if (e.target.closest('[data-mg]')) { openTagMenu(e.target.closest('[data-mg]'), n.id, 'common'); return; }
+  if (e.target.closest('[data-edit]')) editNote(li, n, draw4);
+});
+$('comNotes').addEventListener('dblclick', function (e) {
+  var li = e.target.closest('li[data-id]'); if (!li || !e.target.closest('.tx')) return;
+  var n = noteById(li.dataset.id); if (n) editNote(li, n, draw4);
 });
 
 // ═════════ 반영하기 ═════════
@@ -972,6 +1100,7 @@ function runApply() {
       if (localStorage.getItem('dsf_owner') && localStorage.getItem('dsf_owner') !== '대표' && !MOCK) { st.draft = { state: 'ok', note: '대표 키로만 만듭니다' }; row(); return; }
       st.draft = { state: 'run', note: 'AI가 정리하는 중' }; row();
       return api('surveyDraft', data, 360000).then(function (r) {
+        if (r.draftUrl) links.draft = r.draftUrl;
         st.draft = { state: 'ok', note: r.skip ? r.skip : r.pan + '판 · 운영 페이지 아래' }; row();
       }).catch(fail('draft'));
     })
@@ -980,7 +1109,8 @@ function runApply() {
       S.applying = false;
       $('mTitle').textContent = failed ? '일부를 반영하지 못했습니다' : '반영했습니다';
       $('mSub').textContent = failed ? '빨간 줄의 까닭을 보시고 다시 눌러 주세요. 다시 반영하면 같은 날짜 내용을 바꿔 씁니다.' : '고객 페이지에는 아직 공개되지 않았습니다. 보고서 초안은 운영 페이지에서 고친 뒤 발행하세요.';
-      $('mBtns').innerHTML = (failed ? '<button class="ghost" id="mGo">다시 반영하기</button>' : '') + '<button class="primary" id="mCancel">닫기</button>';
+      $('mBtns').innerHTML = (failed ? '<button class="ghost" id="mGo">다시 반영하기</button>' : '') +
+        (!failed && links.draft ? '<button class="ghost" id="mCancel">닫기</button><a class="primary" href="' + esc(links.draft) + '" target="_blank" rel="noopener">보고서 초안 열기</a>' : '<button class="primary" id="mCancel">닫기</button>');
       $('mCancel').onclick = closeModal; if ($('mGo')) $('mGo').onclick = runApply;
       row();
     });
@@ -1003,7 +1133,7 @@ function mockApi(action, d) {
   else if (action === 'surveyUploadStart') r = { ok: true, folderId: 'f', existing: [] };
   else if (action === 'surveyUpload') r = { ok: true, fileId: 'x' };
   else if (action === 'surveyApply') r = d.step === 'drive' ? { ok: true, next: Math.min(30, (d.from || 0) + 15), total: 30, done: (d.from || 0) + 15 >= 30, folderUrl: '#' } : { ok: true, pageUrl: '#', opsUrl: '#' };
-  else if (action === 'surveyDraft') r = { ok: true, pan: 1 };
+  else if (action === 'surveyDraft') r = { ok: true, pan: 1, draftUrl: '#' };
   else r = { ok: false, error: 'mock: ' + action };
   return new Promise(function (res) { setTimeout(function () { res(r); }, action === 'surveyApply' ? 500 : 120); });
 }
