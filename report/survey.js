@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17e';
+var VER = '2026-12-17g';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -678,7 +678,7 @@ function drawNotes() {
     return '<li data-id="' + n.id + '" class="' + (pid && n.photoId === pid ? 'cur' : '') + '"><div class="tx">' + esc(n.text) + '</div>' +
       '<div class="meta"><button data-mt title="어디로 갈지 바꾸기">' + esc(lab(n.type)) + '</button>' +
       (n.tag ? '<i>·</i><button data-mg title="옵션 바꾸기">' + esc(n.tag) + '</button>' : '<button data-mg class="addtag">+ 옵션</button>') +
-      (k >= 0 ? '<i>·</i><button data-jump>사진 ' + (k + 1) + '</button>' : '') + '</div>' +
+      '<i>·</i><button data-mp title="붙은 사진 바꾸기">' + (k >= 0 ? '사진 ' + (k + 1) : '사진 없음') + '</button></div>' +
       '<button class="x" data-del aria-label="지우기">' + ICON.x + '</button></li>';
   }).join('') : '<li class="emptynote">사진을 넘겨 보며 아래에서 메모 종류를 고르고,<br>짧게 한 줄 적은 뒤 Enter.<br>적을 게 없는 공간은 건너뛰셔도 됩니다.</li>';
   drawPick();
@@ -710,7 +710,7 @@ function placeMenu(m, anchor) {
   else { m.style.bottom = (innerHeight - r.top + 6) + 'px'; m.style.top = 'auto'; }
 }
 function closeMenus() {
-  ['typeMenu', 'tagMenu'].forEach(function (k) { $(k).classList.add('hide'); });
+  ['typeMenu', 'tagMenu', 'photoMenu'].forEach(function (k) { $(k).classList.add('hide'); });
   ['typeBtn', 'tagBtn'].forEach(function (k) { $(k).classList.remove('open'); });
   S.menuFor = null;
 }
@@ -730,6 +730,23 @@ $('typeMenu').onclick = function (e) {
   if (S.menuFor) { var n = noteById(S.menuFor); if (n) { n.type = it.dataset.v; touch(); drawNotes(); } }
   else { S.curType = it.dataset.v; drawPick(); }
   closeMenus(); $('noteIn').focus();
+};
+// 적은 메모의 사진 바꾸기 — 이 공간 사진 중에서 고르거나 「사진 없이」 (12/17 대표)
+function openPhotoMenu(anchor, noteId) {
+  closeMenus(); var n = noteById(noteId), sp = curSpace(); if (!n || !sp) return;
+  $('photoMenu').innerHTML = '<div class="mhead">이 메모를 붙일 사진</div><div class="pgridm">' +
+    sp.photoIds.map(function (id, i) { return '<div class="pm' + (id === n.photoId ? ' cur' : '') + '" data-pid="' + id + '"><img src="' + thumb(id, 200) + '" alt=""><span>' + (i + 1) + '</span></div>'; }).join('') +
+    '</div><div class="it none' + (n.photoId ? '' : ' cur') + '" data-pid=""><div class="t"><b>사진 없이 — 공간 전체 메모</b></div>' + ICON.check + '</div>';
+  $('photoMenu').querySelectorAll('.it > .ic').forEach(function (x) { x.classList.add('ck'); });
+  placeMenu($('photoMenu'), anchor);
+  S.menuFor = noteId;
+}
+$('photoMenu').onclick = function (e) {
+  var t = e.target.closest('[data-pid]'); if (!t) return;
+  var n = noteById(S.menuFor); if (!n) return;
+  n.photoId = t.dataset.pid || null; touch();
+  if (n.photoId) { var k = curSpace().photoIds.indexOf(n.photoId); if (k >= 0) S.idx = k; }
+  closeMenus(); drawViewer(); drawNotes();
 };
 var tagI = -1;
 function openTagMenu(anchor, noteId) {
@@ -792,7 +809,7 @@ $('tagQ').addEventListener('keydown', function (e) {
 $('typeBtn').onclick = function () { if (this.classList.contains('open')) closeMenus(); else openTypeMenu(this); };
 $('tagBtn').onclick = function () { if (this.classList.contains('open')) closeMenus(); else openTagMenu(this); };
 document.addEventListener('mousedown', function (e) {
-  if (e.target.closest('.menu') || e.target.closest('.pick') || e.target.closest('[data-mt]') || e.target.closest('[data-mg]')) return;
+  if (e.target.closest('.menu') || e.target.closest('.pick') || e.target.closest('[data-mt]') || e.target.closest('[data-mg]') || e.target.closest('[data-mp]')) return;
   closeMenus();
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenus(); });
@@ -813,7 +830,8 @@ $('notes').onclick = function (e) {
   if (e.target.closest('[data-del]')) { S.doc.notes.splice(S.doc.notes.indexOf(n), 1); touch(); drawNotes(); drawViewer(); draw3list(); return; }
   if (e.target.closest('[data-mt]')) { openTypeMenu(e.target.closest('[data-mt]'), n.id); return; }
   if (e.target.closest('[data-mg]')) { openTagMenu(e.target.closest('[data-mg]'), n.id); return; }
-  if (e.target.closest('[data-jump]') || e.target.closest('.tx')) {
+  if (e.target.closest('[data-mp]')) { openPhotoMenu(e.target.closest('[data-mp]'), n.id); return; }
+  if (e.target.closest('.tx')) {
     var k = curSpace().photoIds.indexOf(n.photoId); if (k >= 0) { S.idx = k; drawViewer(); drawNotes(); }
   }
 };
