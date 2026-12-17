@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17i';
+var VER = '2026-12-17j';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -950,6 +950,7 @@ function draw4() {
 }
 function drawCommon() {
   var list = S.doc.notes.filter(function (n) { return n.space === COMMON; });
+  $('comN').textContent = list.length ? list.length + '줄' : '집 전체 이야기';
   $('comNotes').innerHTML = list.length ? list.map(function (n) {
     return '<li data-id="' + n.id + '"><div class="tx">' + esc(n.text) + '</div>' +
       '<div class="meta"><button data-mt data-ct>' + esc(lab(n.type)) + '</button><i>·</i>' +
