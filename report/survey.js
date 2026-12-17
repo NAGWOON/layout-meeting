@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17b';
+var VER = '2026-12-17c';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -91,13 +91,17 @@ function init() {
     if (S.mode === 'organize' && !wide()) go('upload');
     else location.href = './index.html';
   };
-  loadList().then(function () { go(S.mode); });
+  // 목록(3~5초)을 기다리지 않고 바로 엽니다 — 올리기 화면은 목록이 필요 없고,
+  // 정리 화면은 지난번에 연 날짜를 먼저 엽니다 (12/17 「앱 켜는데 오래 걸린다」)
+  if (!S.date) S.date = localStorage.getItem('dsf_survey_last:' + S.site) || '';
+  if (S.mode === 'upload' || S.date) { go(S.mode); loadList(); }
+  else loadList().then(function () { go(S.mode); });
 }
 
 function loadList() {
   return api('surveyOrgList', { sitePageId: S.site }, 45000).then(function (r) {
     S.siteName = (r.siteName || '').replace(/\s*PROJECT\s*$/, '');
-    S.surveys = r.surveys || [];
+    S.surveys = r.surveys || []; S.listed = true;
     S.photoRoot = r.photoRoot || '';
     $('sideSite').textContent = S.siteName; $('crumbSite').textContent = S.siteName;
     document.title = '실측 · ' + S.siteName;
@@ -112,10 +116,10 @@ function drawLists() {
   });
   $('sideDates').innerHTML = rows.length ? rows.map(function (r) {
     return '<a data-date="' + r.date + '" class="' + (S.mode === 'organize' && r.date === S.date ? 'on' : '') + '">' + r.html + '</a>';
-  }).join('') : '<div class="muted">아직 올린 실측이 없습니다</div>';
+  }).join('') : '<div class="muted">' + (S.listed ? '아직 올린 실측이 없습니다' : '불러오는 중') + '</div>';
   $('upList').innerHTML = rows.length ? S.surveys.map(function (s) {
     return '<a data-date="' + s.date + '"><b>' + md(s.date) + '</b><span>사진 ' + s.photos + '장</span><em>' + esc(s.status) + '</em>' + ICON.right + '</a>';
-  }).join('') : '<div class="muted">아직 올린 실측이 없습니다</div>';
+  }).join('') : '<div class="muted">' + (S.listed ? '아직 올린 실측이 없습니다' : '불러오는 중') + '</div>';
   [$('sideDates'), $('upList')].forEach(function (el) {
     el.onclick = function (e) { var a = e.target.closest('[data-date]'); if (a) { S.date = a.dataset.date; go('organize'); } };
   });
@@ -357,6 +361,8 @@ function orgLoad() {
   ['s1', 's2', 's3'].forEach(function (s) { $(s).classList.add('hide'); });
   api('surveyLoad', { sitePageId: S.site, date: S.date }, 60000).then(function (r) {
     S.photos = r.photos || [];
+    if (r.siteName && !S.siteName) { S.siteName = r.siteName.replace(/\s*PROJECT\s*$/, ''); $('sideSite').textContent = $('crumbSite').textContent = S.siteName; }
+    try { localStorage.setItem('dsf_survey_last:' + S.site, S.date); } catch (e) { }
     S.phrases = r.phrases || [];
     S.defaultSpaces = r.defaultSpaces || [];
     S.lastSpaces = r.lastSpaces || [];
