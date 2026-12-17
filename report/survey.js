@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17l';
+var VER = '2026-12-17m';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -937,7 +937,34 @@ function spCell(n) {
 }
 function txCell(n) {
   var tg = n.tag && n.space !== COMMON ? ' <span class="tg">(' + esc(n.tag) + ')</span>' : '';
+  var f = S.polish && S.polish[n.id];
+  if (f && f.cut) return '<div class="c fix">' + esc(n.text) + tg + '<span class="fixcut">문장이 중간에 끊긴 것 같습니다 — 「고치기」로 마저 적어 주세요</span>' +
+    '<span class="fixact"><button data-fx="edit">고치기</button><button data-fx="keep">그대로</button></span></div>';
+  if (f && f.text !== n.text) return '<div class="c fix"><span class="fixwas">' + esc(n.text) + '</span><span class="fixnew">' + diffMark(n.text, f.text) + '</span>' + tg +
+    '<span class="fixact"><button class="yes" data-fx="take">바꾸기</button><button data-fx="keep">그대로</button></span></div>';
   return '<div class="c ed" data-ed>' + esc(n.text) + tg + '</div>';
+}
+// 바뀐 글자만 밑줄 — 글자 단위 LCS
+function diffMark(a, b) {
+  var n = a.length, m = b.length;
+  if (n * m > 400000) return esc(b);
+  var L = []; for (var i = 0; i <= n; i++) { L.push(new Array(m + 1).fill(0)); }
+  for (i = n - 1; i >= 0; i--) for (var j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  var out = '', run = '', i2 = 0, j2 = 0;
+  function flush() { if (run) { out += '<u>' + esc(run) + '</u>'; run = ''; } }
+  while (j2 < m) {
+    if (i2 < n && a[i2] === b[j2]) { flush(); out += esc(b[j2]); i2++; j2++; }
+    else if (i2 < n && L[i2 + 1][j2] >= L[i2][j2 + 1]) i2++;
+    else { run += b[j2]; j2++; }
+  }
+  flush();
+  return out;
+}
+function opCell(n) {
+  var f = S.polish && S.polish[n.id];
+  if (f && !f.cut && n.opinion && f.opinion && f.opinion !== n.opinion)
+    return '<div class="c fix"><span class="fixwas">' + esc(n.opinion) + '</span><span class="fixnew">' + diffMark(n.opinion, f.opinion) + '</span></div>';
+  return '<div class="c op"><input type="text" data-op value="' + esc(n.opinion || '') + '" placeholder="추천이 있으면" aria-label="다시필 제안"></div>';
 }
 function xCell() { return '<div class="c x"><button data-del aria-label="이 줄 빼기">' + ICON.x + '</button></div>'; }
 function draw4() {
@@ -947,13 +974,14 @@ function draw4() {
   $('decRows').innerHTML = '<div class="h">공간</div><div class="h">정할 것</div><div class="h">다시필 제안 <small>선택 · 다 비면 보고서에서 빠짐</small></div><div class="h"></div>' +
     (dec.length ? dec.map(function (n) {
       return '<div class="row" data-id="' + n.id + '">' + spCell(n) + txCell(n) +
-        '<div class="c op"><input type="text" data-op value="' + esc(n.opinion || '') + '" placeholder="추천이 있으면" aria-label="다시필 제안"></div>' + xCell() + '</div>';
+        opCell(n) + xCell() + '</div>';
     }).join('') : '<div class="empty">메모 단계에서 「고객과 결정」으로 적은 줄이 여기 모입니다.</div>');
   $('knowRows').innerHTML = '<div class="h">공간</div><div class="h">내용</div><div class="h"></div>' +
     (know.length ? know.map(function (n) {
       return '<div class="row" data-id="' + n.id + '">' + spCell(n) + txCell(n) + xCell() + '</div>';
     }).join('') : '<div class="empty">메모 단계에서 「고객 안내」로 적은 줄이 여기 모입니다.</div>');
   drawCommon();
+  drawPolishBar();
   counts();
 }
 function drawCommon() {
@@ -976,6 +1004,8 @@ function drawCommon() {
   $(k).addEventListener('click', function (e) {
     var row = e.target.closest('[data-id]'); if (!row) return;
     var n = noteById(row.dataset.id); if (!n) return;
+    var fx = e.target.closest('[data-fx]');
+    if (fx) { polishOne(n, fx.dataset.fx, row); return; }
     if (e.target.closest('[data-del]')) { S.doc.notes.splice(S.doc.notes.indexOf(n), 1); touch(); draw4(); return; }
     if (e.target.closest('[data-go]')) {
       if (n.space === COMMON) { $('comIn').focus(); return; }
@@ -993,6 +1023,50 @@ function drawCommon() {
     if (e.key === 'Enter' && !e.isComposing && e.target.closest('[data-op]')) { e.preventDefault(); e.target.blur(); }
   });
 });
+// ── 맞춤법·문장 다듬기 — 서버는 고칠 안만 줍니다. 저장은 「바꾸기」를 누른 줄만 ──
+function polishTargets() { return rowsOf('정해야 할 것').concat(rowsOf('알고 계셔야 할 것')); }
+function polishLeft() {
+  if (!S.polish) return [];
+  return Object.keys(S.polish).filter(function (id) { var n = noteById(id), f = S.polish[id]; return n && (f.cut || f.text !== n.text || (n.opinion && f.opinion !== n.opinion)); });
+}
+function drawPolishBar() {
+  var bar = $('polishBar'), left = polishLeft();
+  if (!S.polish) { bar.classList.add('hide'); return; }
+  bar.classList.remove('hide');
+  var fixes = left.filter(function (id) { return !S.polish[id].cut; }).length, cuts = left.length - fixes;
+  bar.innerHTML = left.length
+    ? '<span class="sp"><b>고칠 안 ' + fixes + '줄</b>' + (cuts ? ' · 끊긴 문장 ' + cuts + '줄' : '') + ' — 표에서 줄마다 고르시거나</span>' +
+      (fixes ? '<button class="go" id="pAll">모두 바꾸기</button>' : '') + '<button class="ghost" id="pClose">닫기</button>'
+    : '<span class="sp">' + (S.polishMsg || '고칠 것이 없습니다.') + '</span><button class="ghost" id="pClose">닫기</button>';
+  if ($('pAll')) $('pAll').onclick = function () {
+    left.forEach(function (id) { var n = noteById(id), f = S.polish[id]; if (n && !f.cut) { n.text = f.text; if (n.opinion && f.opinion) n.opinion = f.opinion; delete S.polish[id]; } });
+    S.polishMsg = '모두 바꿨습니다.'; touch(); draw4();
+  };
+  $('pClose').onclick = function () { S.polish = null; S.polishMsg = ''; draw4(); };
+}
+function polishOne(n, how, row) {
+  var f = S.polish && S.polish[n.id]; if (!f) return;
+  if (how === 'take') { n.text = f.text; if (n.opinion && f.opinion) n.opinion = f.opinion; touch(); }
+  delete S.polish[n.id];
+  if (!polishLeft().length) S.polishMsg = '다 보셨습니다.';
+  draw4();
+  if (how === 'edit') { var r = document.querySelector('.rgrid [data-id="' + n.id + '"]'); if (r) editNote(r, n, draw4); }
+}
+$('polishBtn').onclick = function () {
+  var b = this, list = polishTargets();
+  if (!list.length) { toast('다듬을 줄이 없습니다'); return; }
+  if (b.disabled) return;
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>다듬는 중';
+  api('surveyPolish', { items: list.map(function (n) { return { id: n.id, text: n.text, opinion: n.opinion || '' }; }) }, 180000).then(function (r) {
+    S.polish = {}; S.polishMsg = '';
+    (r.items || []).forEach(function (x) { S.polish[x.id] = x; });
+    S.polishUsage = { model: r.model, usage: r.usage, n: list.length };
+    기록.push({ 동작: '다듬기', 모델: r.model, 토큰: r.usage, 줄: list.length, 고칠안: (r.items || []).length });
+    draw4();
+  }).catch(function (e) { toast('다듬지 못했습니다 — ' + e.message); })
+    .finally(function () { b.disabled = false; b.textContent = '맞춤법·문장 다듬기'; });
+};
+
 // 줄 추가 — 공간 고르고 한 줄
 Array.prototype.forEach.call(document.querySelectorAll('.addrow'), function (b) {
   b.onclick = function () {
@@ -1139,6 +1213,9 @@ function mockApi(action, d) {
     defaultSpaces: ['현관', '복도', '거실·주방', '거실욕실', '침실 1', '침실 2', '안방', '안방욕실', '드레스룸', '발코니', '다용도실', '창호', '분전함·통신함', '설비', '기타'], lastSpaces: ['현관', '거실·주방', '안방'] };
   else if (action === 'surveySave') { MOCKDB.doc = JSON.parse(JSON.stringify(d.doc)); r = { ok: true, savedAt: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) }; }
   else if (action === 'surveyTags') r = { ok: true, tags: d.tags };
+  else if (action === 'surveyPolish') r = { ok: true, model: 'mock', usage: { input: 0, output: 0 }, items: d.items.map(function (x) {
+    return /있음$/.test(x.text) ? { id: x.id, text: x.text.replace(/있음$/, '있습니다'), opinion: x.opinion, cut: false } : /까지$/.test(x.text) ? { id: x.id, text: x.text, opinion: x.opinion, cut: true } : null;
+  }).filter(Boolean) };
   else if (action === 'surveyUploadStart') r = { ok: true, folderId: 'f', existing: [] };
   else if (action === 'surveyUpload') r = { ok: true, fileId: 'x' };
   else if (action === 'surveyApply') r = d.step === 'drive' ? { ok: true, next: Math.min(30, (d.from || 0) + 15), total: 30, done: (d.from || 0) + 15 >= 30, folderUrl: '#' } : { ok: true, pageUrl: '#', opsUrl: '#' };
