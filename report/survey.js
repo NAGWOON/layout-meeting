@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17g';
+var VER = '2026-12-17h';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -678,7 +678,7 @@ function drawNotes() {
     return '<li data-id="' + n.id + '" class="' + (pid && n.photoId === pid ? 'cur' : '') + '"><div class="tx">' + esc(n.text) + '</div>' +
       '<div class="meta"><button data-mt title="어디로 갈지 바꾸기">' + esc(lab(n.type)) + '</button>' +
       (n.tag ? '<i>·</i><button data-mg title="옵션 바꾸기">' + esc(n.tag) + '</button>' : '<button data-mg class="addtag">+ 옵션</button>') +
-      '<i>·</i><button data-mp title="붙은 사진 바꾸기">' + (k >= 0 ? '사진 ' + (k + 1) : '사진 없음') + '</button></div>' +
+      '<i>·</i><button data-mp title="붙은 사진 바꾸기">' + (k >= 0 ? '사진 ' + (k + 1) : '사진 없음') + '</button><i>·</i><button data-edit>고치기</button></div>' +
       '<button class="x" data-del aria-label="지우기">' + ICON.x + '</button></li>';
   }).join('') : '<li class="emptynote">사진을 넘겨 보며 아래에서 메모 종류를 고르고,<br>짧게 한 줄 적은 뒤 Enter.<br>적을 게 없는 공간은 건너뛰셔도 됩니다.</li>';
   drawPick();
@@ -831,10 +831,40 @@ $('notes').onclick = function (e) {
   if (e.target.closest('[data-mt]')) { openTypeMenu(e.target.closest('[data-mt]'), n.id); return; }
   if (e.target.closest('[data-mg]')) { openTagMenu(e.target.closest('[data-mg]'), n.id); return; }
   if (e.target.closest('[data-mp]')) { openPhotoMenu(e.target.closest('[data-mp]'), n.id); return; }
-  if (e.target.closest('.tx')) {
+  if (e.target.closest('[data-edit]')) { editNote(li, n); return; }
+  if (e.target.closest('.tx') && !e.target.closest('textarea')) {
     var k = curSpace().photoIds.indexOf(n.photoId); if (k >= 0) { S.idx = k; drawViewer(); drawNotes(); }
   }
 };
+// 적은 메모 고치기 — 「고치기」 또는 글자 두 번 누르기. Enter 저장 · Esc 취소 · 다 지우면 메모 지움 (12/17 대표)
+function editNote(li, n) {
+  var tx = li.querySelector('.tx'); if (!tx || tx.querySelector('textarea')) return;
+  li.classList.add('editing');
+  tx.innerHTML = '<textarea rows="1"></textarea>';
+  var ta = tx.querySelector('textarea'); ta.value = n.text;
+  var fit = function () { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+  fit(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  var done = false;
+  var finish = function (keep) {
+    if (done) return; done = true;
+    var v = ta.value.replace(/\s+/g, ' ').trim();
+    if (keep && v !== n.text) {
+      if (!v) S.doc.notes.splice(S.doc.notes.indexOf(n), 1); else n.text = v;
+      touch(); draw3list(); drawViewer();
+    }
+    drawNotes();
+  };
+  ta.addEventListener('input', fit);
+  ta.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+  });
+  ta.addEventListener('blur', function () { finish(true); });
+}
+$('notes').addEventListener('dblclick', function (e) {
+  var li = e.target.closest('li[data-id]'); if (!li || !e.target.closest('.tx')) return;
+  var n = noteById(li.dataset.id); if (n) editNote(li, n);
+});
 function draw3list() { Array.prototype.forEach.call($('s3spaces').children, function (a) { var n = notesOf(a.dataset.s).length; a.querySelector('span').textContent = n || ''; }); }
 var npI = -1;
 function noteSugs() {
