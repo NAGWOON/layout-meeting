@@ -478,3 +478,4 @@ h1 { font-size:30px; font-weight:600; letter-spacing:-.045em; line-height:1.15; 
 .seg button:disabled { opacity:.45; cursor:default; }
 .notes li.whole { }
 .notes li .meta .wh { color:var(--ink2); font-weight:500; }
+.rgrid > .h small { font-size:11px; color:var(--faint); margin-left:4px; font-weight:400; }
