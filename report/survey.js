@@ -8,20 +8,29 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17c';
+var VER = '2026-12-17d';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
 var 기록 = [];
 function 실측기록() { console.table(기록.slice(-40)); return 기록.slice(-40); }
 
-var TYPES = ['알고 계셔야 할 것', '할 일', '정해야 할 것', '치수', '설비 위치'];
+// 종류 = 어디로 가는지 (1차). 옵션 = 그 안의 꼬리표 (2차, 노션처럼 만들어 쓰고 서버에 남음)
+var TYPES = ['알고 계셔야 할 것', '정해야 할 것', '할 일', '치수', '설비 위치'];
+var DEST = {
+  '알고 계셔야 할 것': '고객 실측 사진 페이지',
+  '정해야 할 것': '운영 페이지 체크 · 고객 페이지에 표시',
+  '할 일': '운영 페이지 체크 · 내부만',
+  '치수': '운영 페이지 치수 표 · 내부만',
+  '설비 위치': '운영 페이지 표 · 고객 실측 사진 페이지'
+};
+var SEED_TAGS = ['철거비 영향', '이동 여부 확인', '자재 확인', '하자·누수 흔적'];
 var EXTRA_SPACES = ['드레스룸', '대피공간', '주방 발코니', '세탁실', '복도', '침실 3', '분전함 통신함', '실외기실', '기타'];
 
 var S = {
   site: Q.get('site') || '', siteName: '', date: Q.get('date') || '', mode: '',
   photos: [], doc: null, step: 1, sel: [], anchor: null, filter: 'unsorted', open: null, fsel: [],
-  cur: null, idx: 0, phrases: [], defaultSpaces: [], lastSpaces: [], surveys: [], photoRoot: ''
+  cur: null, idx: 0, phrases: [], tags: SEED_TAGS.slice(), curType: '알고 계셔야 할 것', curTag: '', menuFor: null, defaultSpaces: [], lastSpaces: [], surveys: [], photoRoot: ''
 };
 
 // ═════════ 서버 ═════════
@@ -364,6 +373,7 @@ function orgLoad() {
     if (r.siteName && !S.siteName) { S.siteName = r.siteName.replace(/\s*PROJECT\s*$/, ''); $('sideSite').textContent = $('crumbSite').textContent = S.siteName; }
     try { localStorage.setItem('dsf_survey_last:' + S.site, S.date); } catch (e) { }
     S.phrases = r.phrases || [];
+    if (r.tags && r.tags.length) S.tags = r.tags;
     S.defaultSpaces = r.defaultSpaces || [];
     S.lastSpaces = r.lastSpaces || [];
     S.photoRoot = r.photoRoot || S.photoRoot;
@@ -659,11 +669,123 @@ function drawNotes() {
   $('notes').innerHTML = list.length ? list.map(function (n) {
     var k = n.photoId ? curSpace() && curSpace().photoIds.indexOf(n.photoId) : -1;
     return '<li data-id="' + n.id + '" class="' + (pid && n.photoId === pid ? 'cur' : '') + '"><div class="tx">' + esc(n.text) + '</div>' +
-      '<div class="meta"><button data-cyc title="눌러서 바꾸기">' + esc(n.type) + '</button>' + (k >= 0 ? '<button data-jump>사진 ' + (k + 1) + '</button>' : '') + '</div>' +
+      '<div class="meta"><button data-mt title="어디로 갈지 바꾸기">' + esc(n.type) + '</button>' +
+      (n.tag ? '<i>·</i><button data-mg title="옵션 바꾸기">' + esc(n.tag) + '</button>' : '<button data-mg class="addtag">+ 옵션</button>') +
+      (k >= 0 ? '<i>·</i><button data-jump>사진 ' + (k + 1) + '</button>' : '') + '</div>' +
       '<button class="x" data-del aria-label="지우기">' + ICON.x + '</button></li>';
-  }).join('') : '<li class="emptynote">사진을 넘겨 보면서 떠오르는 대로 한 줄씩 적으세요.<br>치수·설비·할 일은 알아서 나눠집니다.</li>';
-  $('noteHint').textContent = pid ? '지금 보고 있는 사진(' + (S.idx + 1) + '번)에 붙습니다' : '이 공간 메모로 들어갑니다';
+  }).join('') : '<li class="emptynote">사진을 넘겨 보며 아래에서 어디로 갈지 고르고,<br>짧게 한 줄 적은 뒤 Enter.<br>적을 게 없는 공간은 건너뛰셔도 됩니다.</li>';
+  drawPick();
 }
+// 입력부 — 종류·옵션 단추와 맨 아래 안내
+function drawPick() {
+  var pid = curPhoto();
+  $('typeTx').textContent = S.curType;
+  $('tagTx').textContent = S.curTag || '옵션';
+  $('tagBtn').classList.toggle('has', !!S.curTag);
+  $('guide').innerHTML = TYPES.map(function (t) {
+    var on = t === S.curType ? ' class="on"' : '';
+    return '<dt data-gt="' + esc(t) + '"' + on + '>' + esc(t) + '</dt><dd data-gt="' + esc(t) + '"' + on + '>' + esc(DEST[t]) + '</dd>';
+  }).join('') + '<dd class="tail">모든 메모는 보고서 초안 재료로도 들어갑니다 · ' + (pid ? '지금 보는 사진(' + (S.idx + 1) + '번)에 붙습니다' : '이 공간 메모로 들어갑니다') + '</dd>';
+}
+$('guide').onclick = function (e) { var t = e.target.closest('[data-gt]'); if (t) { S.curType = t.dataset.gt; drawPick(); $('noteIn').focus(); } };
+
+// ── 고르는 창 (종류 · 옵션) — 입력부와 이미 적은 메모가 같은 창을 씁니다 ──
+function noteById(id) { return S.doc.notes.filter(function (x) { return x.id === id; })[0]; }
+function placeMenu(m, anchor) {
+  m.classList.remove('hide');
+  var r = anchor.getBoundingClientRect(), w = m.offsetWidth, hgt = m.offsetHeight;
+  var left = Math.max(10, Math.min(r.left, innerWidth - w - 10));
+  m.style.left = left + 'px';
+  if (innerHeight - r.bottom - 10 > hgt) { m.style.top = (r.bottom + 6) + 'px'; m.style.bottom = 'auto'; }
+  else { m.style.bottom = (innerHeight - r.top + 6) + 'px'; m.style.top = 'auto'; }
+}
+function closeMenus() {
+  ['typeMenu', 'tagMenu'].forEach(function (k) { $(k).classList.add('hide'); });
+  ['typeBtn', 'tagBtn'].forEach(function (k) { $(k).classList.remove('open'); });
+  S.menuFor = null;
+}
+function openTypeMenu(anchor, noteId) {
+  closeMenus(); S.menuFor = noteId || null;
+  var cur = noteId ? noteById(noteId).type : S.curType;
+  $('typeMenu').innerHTML = '<div class="mhead">어디로 갈지</div>' + TYPES.map(function (t) {
+    return '<div class="it' + (t === cur ? ' cur' : '') + '" data-v="' + esc(t) + '"><div class="t"><b>' + esc(t) + '</b><small>' + esc(DEST[t]) + '</small></div>' + ICON.check + '</div>';
+  }).join('');
+  $('typeMenu').querySelectorAll('.ic').forEach(function (x) { x.classList.add('ck'); });
+  if (!noteId) $('typeBtn').classList.add('open');
+  placeMenu($('typeMenu'), anchor);
+  S.menuFor = noteId || null;
+}
+$('typeMenu').onclick = function (e) {
+  var it = e.target.closest('[data-v]'); if (!it) return;
+  if (S.menuFor) { var n = noteById(S.menuFor); if (n) { n.type = it.dataset.v; touch(); drawNotes(); } }
+  else { S.curType = it.dataset.v; drawPick(); }
+  closeMenus(); $('noteIn').focus();
+};
+var tagI = -1;
+function openTagMenu(anchor, noteId) {
+  closeMenus(); S.menuFor = noteId || null; tagI = -1;
+  $('tagQ').value = '';
+  drawTagList();
+  if (!noteId) $('tagBtn').classList.add('open');
+  placeMenu($('tagMenu'), anchor);
+  S.menuFor = noteId || null;
+  $('tagQ').focus();
+}
+function tagRows() {
+  var q = $('tagQ').value.trim();
+  var rows = [{ k: 'none' }];
+  S.tags.filter(function (t) { return !q || t.indexOf(q) >= 0; }).forEach(function (t) { rows.push({ k: 'tag', v: t }); });
+  if (q && S.tags.indexOf(q) < 0) rows.push({ k: 'make', v: q });
+  return rows;
+}
+function drawTagList() {
+  var cur = S.menuFor ? (noteById(S.menuFor).tag || '') : S.curTag;
+  var rows = tagRows();
+  $('tagList').innerHTML = rows.map(function (r, i) {
+    var on = i === tagI ? ' on' : '';
+    if (r.k === 'none') return '<div class="it none' + (cur ? '' : ' cur') + on + '" data-i="' + i + '"><div class="t"><b>옵션 없음</b></div>' + ICON.check + '</div>';
+    if (r.k === 'make') return '<div class="it make' + on + '" data-i="' + i + '"><div class="t"><b>새로 만들기 <em>' + esc(r.v) + '</em></b></div></div>';
+    return '<div class="it' + (r.v === cur ? ' cur' : '') + on + '" data-i="' + i + '"><div class="t"><b>' + esc(r.v) + '</b></div>' + ICON.check +
+      '<button class="del" data-del title="목록에서 빼기">' + ICON.x + '</button></div>';
+  }).join('');
+  $('tagList').querySelectorAll('.it > .ic').forEach(function (x) { x.classList.add('ck'); });
+}
+function saveTags() {
+  try { localStorage.setItem('dsf_survey_tags', JSON.stringify(S.tags)); } catch (e) { }
+  api('surveyTags', { sitePageId: S.site, tags: S.tags }, 30000).then(function (r) { if (r.tags) S.tags = r.tags; })
+    .catch(function (e) { toast('옵션 목록을 저장하지 못했습니다 — ' + e.message); });
+}
+function pickTag(i) {
+  var r = tagRows()[i]; if (!r) return;
+  var v = r.k === 'none' ? '' : r.v;
+  if (r.k === 'make') { S.tags.push(v); saveTags(); }
+  if (S.menuFor) { var n = noteById(S.menuFor); if (n) { n.tag = v; touch(); drawNotes(); } }
+  else { S.curTag = v; drawPick(); }
+  closeMenus(); $('noteIn').focus();
+}
+$('tagList').onclick = function (e) {
+  var it = e.target.closest('[data-i]'); if (!it) return;
+  var r = tagRows()[+it.dataset.i];
+  if (e.target.closest('[data-del]')) {
+    if (!confirm('「' + r.v + '」 옵션을 목록에서 뺄까요? 이미 적은 메모의 옵션은 그대로 남습니다.')) return;
+    S.tags.splice(S.tags.indexOf(r.v), 1); saveTags(); if (S.curTag === r.v) S.curTag = ''; drawTagList(); drawPick(); return;
+  }
+  pickTag(+it.dataset.i);
+};
+$('tagQ').addEventListener('input', function () { tagI = this.value.trim() ? 1 : -1; drawTagList(); });
+$('tagQ').addEventListener('keydown', function (e) {
+  var n = tagRows().length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); tagI = (tagI + (e.key === 'ArrowDown' ? 1 : -1) + n) % n; drawTagList(); return; }
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); pickTag(tagI >= 0 ? Math.min(tagI, n - 1) : (this.value.trim() ? n - 1 : 0)); return; }
+  if (e.key === 'Escape') { closeMenus(); $('noteIn').focus(); }
+});
+$('typeBtn').onclick = function () { if (this.classList.contains('open')) closeMenus(); else openTypeMenu(this); };
+$('tagBtn').onclick = function () { if (this.classList.contains('open')) closeMenus(); else openTagMenu(this); };
+document.addEventListener('mousedown', function (e) {
+  if (e.target.closest('.menu') || e.target.closest('.pick') || e.target.closest('[data-mt]') || e.target.closest('[data-mg]')) return;
+  closeMenus();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenus(); });
 function detect(t) {
   if (/알아보|알아봐|물어보|연락|확인하기|확인 필요/.test(t)) return '할 일';
   if (/정해야|결정|고객(이랑|과)|선택/.test(t)) return '정해야 할 것';
@@ -679,7 +801,8 @@ $('notes').onclick = function (e) {
   var li = e.target.closest('li[data-id]'); if (!li) return;
   var n = S.doc.notes.filter(function (x) { return x.id === li.dataset.id; })[0]; if (!n) return;
   if (e.target.closest('[data-del]')) { S.doc.notes.splice(S.doc.notes.indexOf(n), 1); touch(); drawNotes(); drawViewer(); draw3list(); return; }
-  if (e.target.closest('[data-cyc]')) { n.type = TYPES[(TYPES.indexOf(n.type) + 1) % TYPES.length]; touch(); drawNotes(); return; }
+  if (e.target.closest('[data-mt]')) { openTypeMenu(e.target.closest('[data-mt]'), n.id); return; }
+  if (e.target.closest('[data-mg]')) { openTagMenu(e.target.closest('[data-mg]'), n.id); return; }
   if (e.target.closest('[data-jump]') || e.target.closest('.tx')) {
     var k = curSpace().photoIds.indexOf(n.photoId); if (k >= 0) { S.idx = k; drawViewer(); drawNotes(); }
   }
@@ -709,7 +832,8 @@ $('noteIn').addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' || e.isComposing) return;
   e.preventDefault();
   var t = (open && npI >= 0 ? list[npI] : this.value).trim(); if (!t || !S.cur) return;
-  S.doc.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: t, type: detect(t), space: S.cur, photoId: curPhoto(), at: new Date().toISOString() });
+  S.doc.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: t, type: S.curType, tag: S.curTag, space: S.cur, photoId: curPhoto(), at: new Date().toISOString() });
+  S.curTag = '';
   this.value = ''; npI = -1; $('notePop').classList.add('hide');
   touch(); drawNotes(); drawViewer(); draw3list();
   var ul = $('notes'); ul.scrollTop = ul.scrollHeight;
@@ -814,9 +938,10 @@ function mockApi(action, d) {
   }
   var r;
   if (action === 'surveyOrgList') r = { ok: true, siteName: '상록 라이프2차 PROJECT', surveys: [{ date: '2026-12-17', photos: 30, status: MOCKDB.doc ? MOCKDB.doc.status : '정리 전' }, { date: '2026-11-30', photos: 12, status: '반영함' }] };
-  else if (action === 'surveyLoad') r = { ok: true, siteName: '상록 라이프2차', photos: MOCKDB.photos, doc: MOCKDB.doc, phrases: MOCKDB.phrases,
+  else if (action === 'surveyLoad') r = { ok: true, siteName: '상록 라이프2차', photos: MOCKDB.photos, doc: MOCKDB.doc, phrases: MOCKDB.phrases, tags: SEED_TAGS,
     defaultSpaces: ['현관', '복도', '거실·주방', '거실욕실', '침실 1', '침실 2', '안방', '안방욕실', '드레스룸', '발코니', '다용도실', '창호', '분전함·통신함', '설비', '기타'], lastSpaces: ['현관', '거실·주방', '안방'] };
   else if (action === 'surveySave') { MOCKDB.doc = JSON.parse(JSON.stringify(d.doc)); r = { ok: true, savedAt: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) }; }
+  else if (action === 'surveyTags') r = { ok: true, tags: d.tags };
   else if (action === 'surveyUploadStart') r = { ok: true, folderId: 'f', existing: [] };
   else if (action === 'surveyUpload') r = { ok: true, fileId: 'x' };
   else if (action === 'surveyApply') r = d.step === 'drive' ? { ok: true, next: Math.min(30, (d.from || 0) + 15), total: 30, done: (d.from || 0) + 15 >= 30, folderUrl: '#' } : { ok: true, pageUrl: '#', opsUrl: '#' };
