@@ -220,7 +220,10 @@ h1 { font-size:30px; font-weight:600; letter-spacing:-.045em; line-height:1.15; 
 .notes li:hover { background:#fafbfc; }
 .notes li.cur { background:var(--tint); }
 .notes li .tx { font-size:14px; line-height:1.5; cursor:default; word-break:keep-all; overflow-wrap:anywhere; }
-.notes li .meta { margin-top:3px; font-size:11.5px; color:var(--faint); display:flex; gap:8px; }
+.notes li .meta { margin-top:3px; font-size:11.5px; color:var(--faint); display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+.notes li .meta i { font-style:normal; color:var(--faint); }
+.notes li .meta .addtag { opacity:0; color:var(--faint); }
+.notes li:hover .meta .addtag { opacity:1; }
 .notes li .meta button { font-size:11.5px; color:var(--mute); padding:0; }
 .notes li .meta button:hover { color:var(--ink); text-decoration:underline; text-underline-offset:2px; }
 .notes li .x { position:absolute; right:6px; top:8px; width:24px; height:24px; border-radius:7px; color:var(--faint); display:flex; align-items:center; justify-content:center; opacity:0; }
@@ -231,7 +234,44 @@ h1 { font-size:30px; font-weight:600; letter-spacing:-.045em; line-height:1.15; 
 .memoinput { position:relative; padding:12px 16px 16px; border-top:1px solid var(--line); }
 .memoinput input { width:100%; height:44px; border-radius:12px; border:0; outline:0; background:var(--tint); padding:0 14px; font-size:14px; }
 .memoinput input:focus { background:#fff; box-shadow:0 0 0 1.5px var(--ink); }
-.memoinput .note { margin-top:7px; padding-left:2px; font-size:11.5px; }
+/* 메모 — 종류(어디로) → 옵션 → 한 줄 */
+.pickrow { display:flex; gap:6px; margin-bottom:8px; min-width:0; }
+.pick { height:30px; padding:0 7px 0 11px; border-radius:9px; background:var(--tint2); color:var(--ink); font-size:12.5px; font-weight:500;
+  display:flex; align-items:center; gap:3px; min-width:0; white-space:nowrap; transition:background .12s; }
+.pick span { overflow:hidden; text-overflow:ellipsis; }
+.pick .ic { width:14px; height:14px; color:var(--mute); flex:none; }
+.pick:hover, .pick.open { background:#e9eaed; }
+.pick.opt { background:transparent; color:var(--mute); font-weight:400; }
+.pick.opt:hover, .pick.opt.open { background:var(--tint); color:var(--ink2); }
+.pick.opt.has { background:var(--tint2); color:var(--ink); font-weight:500; }
+.guide { margin-top:11px; display:grid; grid-template-columns:auto 1fr; gap:2px 12px; font-size:11px; line-height:1.55; color:var(--faint); }
+.guide dt, .guide dd { cursor:pointer; transition:color .12s; }
+.guide dt { white-space:nowrap; }
+.guide dt.on { color:var(--ink); font-weight:600; }
+.guide dd.on { color:var(--ink2); }
+.guide dt:hover, .guide dt:hover + dd { color:var(--ink2); }
+.guide .tail { grid-column:1 / -1; margin-top:6px; color:var(--mute); cursor:default; }
+.menu { position:fixed; z-index:60; width:268px; background:#fff; border-radius:14px; padding:6px;
+  box-shadow:0 0 0 1px rgba(20,24,30,.05), 0 16px 44px rgba(20,24,30,.16); }
+.menu .it { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:9px; cursor:pointer; }
+.menu .it:hover, .menu .it.on { background:var(--tint); }
+.menu .it .t { flex:1; min-width:0; }
+.menu .it b { display:block; font-size:13.5px; font-weight:500; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.menu .it small { display:block; font-size:11.5px; color:var(--mute); margin-top:1px; }
+.menu .it .ck { width:15px; height:15px; color:var(--ink); opacity:0; flex:none; }
+.menu .it.cur .ck { opacity:1; }
+.menu .it .del { width:22px; height:22px; border-radius:6px; color:var(--faint); display:flex; align-items:center; justify-content:center; opacity:0; flex:none; }
+.menu .it .del .ic { width:13px; height:13px; }
+.menu .it:hover .del { opacity:1; }
+.menu .it .del:hover { background:#fff; color:var(--ink); }
+.menu .it.none b { color:var(--mute); font-weight:400; }
+.menu .it.make b { font-weight:400; color:var(--ink2); }
+.menu .it.make b em { font-style:normal; font-weight:600; color:var(--ink); }
+.menu input { width:100%; height:34px; border:0; outline:0; border-radius:9px; background:var(--tint); padding:0 11px; font-size:13px; margin-bottom:4px; }
+.menu input:focus { background:#fff; box-shadow:0 0 0 1.5px var(--ink); }
+#tagList { max-height:260px; overflow:auto; }
+.menu .mhead { font-size:11.5px; color:var(--mute); padding:6px 10px 4px; }
+.menu .mfoot { font-size:11px; color:var(--faint); padding:6px 10px 3px; }
 .memoinput .pop { left:16px; right:16px; }
 
 /* ── 올리기 ── */
