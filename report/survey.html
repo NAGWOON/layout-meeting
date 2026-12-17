@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="survey.css?v=20261217j">
+<link rel="stylesheet" href="survey.css?v=20261217k">
 </head>
 <body>
 <div class="shell" id="shell">
@@ -156,6 +156,7 @@
             <div class="pickrow">
               <button class="pick" id="typeBtn" title="어디로 갈지"><span id="typeTx">고객 안내</span><svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
               <button class="pick opt" id="tagBtn" title="옵션 — 새로 만들면 다음에도 남습니다"><span id="tagTx">옵션</span><svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+              <div class="seg" id="whereSeg" role="group" aria-label="어디에 붙일지"><button data-w="0" class="on">이 사진</button><button data-w="1">공간 전체</button></div>
             </div>
             <input type="text" id="noteIn" placeholder="짧게 한 줄 — Enter" autocomplete="off">
             <div class="guide" id="guide"></div>
@@ -219,6 +220,6 @@
 </div>
 <div class="toast" id="toast"></div>
 <div class="dragghost" id="ghost"></div>
-<script src="survey.js?v=20261217j"></script>
+<script src="survey.js?v=20261217k"></script>
 </body>
 </html>
