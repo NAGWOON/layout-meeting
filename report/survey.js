@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17k';
+var VER = '2026-12-17l';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -442,7 +442,7 @@ function counts() {
   $('orgSub').textContent = S.siteName + ' · 사진 ' + S.photos.length + '장' + (t.length ? ' · ' + t[0].time.slice(0, 5) + '–' + t[t.length - 1].time.slice(0, 5) + ' 촬영' : '') +
     (d.status === '반영함' ? ' · 반영함' : '');
   var dec = d.notes.filter(function (n) { return n.type === '정해야 할 것' && String(n.text || '').trim(); });
-  $('c4').textContent = dec.length ? dec.filter(function (n) { return String(n.opinion || '').trim(); }).length + '/' + dec.length : '';
+  $('c4').textContent = dec.length || '';
   $('nextBtn').textContent = S.step < 4 ? '다음 단계' : (d.status === '반영함' ? '다시 반영하기' : '반영하기');
   if ($('fU')) { $('fU').textContent = S.photos.length - sorted; $('fA').textContent = S.photos.length; }
 }
@@ -944,10 +944,10 @@ function draw4() {
   var dec = rowsOf('정해야 할 것'), know = rowsOf('알고 계셔야 할 것');
   $('dN').textContent = '보고서 「정할 것」 표 · ' + dec.length + '줄';
   $('kN').textContent = '보고서 「알고 계셔야 할 것」 표 · ' + know.length + '줄';
-  $('decRows').innerHTML = '<div class="h">공간</div><div class="h">정할 것</div><div class="h">다시필 의견</div><div class="h"></div>' +
+  $('decRows').innerHTML = '<div class="h">공간</div><div class="h">정할 것</div><div class="h">다시필 제안 <small>선택 · 다 비면 보고서에서 빠짐</small></div><div class="h"></div>' +
     (dec.length ? dec.map(function (n) {
       return '<div class="row" data-id="' + n.id + '">' + spCell(n) + txCell(n) +
-        '<div class="c op"><input type="text" data-op value="' + esc(n.opinion || '') + '" placeholder="의견 적기" aria-label="다시필 의견"></div>' + xCell() + '</div>';
+        '<div class="c op"><input type="text" data-op value="' + esc(n.opinion || '') + '" placeholder="추천이 있으면" aria-label="다시필 제안"></div>' + xCell() + '</div>';
     }).join('') : '<div class="empty">메모 단계에서 「고객과 결정」으로 적은 줄이 여기 모입니다.</div>');
   $('knowRows').innerHTML = '<div class="h">공간</div><div class="h">내용</div><div class="h"></div>' +
     (know.length ? know.map(function (n) {
