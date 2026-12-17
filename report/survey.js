@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17j';
+var VER = '2026-12-17k';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -40,7 +40,7 @@ var EXTRA_SPACES = ['드레스룸', '대피공간', '주방 발코니', '세탁�
 var S = {
   site: Q.get('site') || '', siteName: '', date: Q.get('date') || '', mode: '',
   photos: [], doc: null, step: 1, sel: [], anchor: null, filter: 'unsorted', open: null, fsel: [],
-  cur: null, idx: 0, phrases: [], tags: SEED_TAGS.slice(), curType: '알고 계셔야 할 것', curTag: '', menuFor: null, menuCtx: 'memo', cType: '알고 계셔야 할 것', cTag: '', defaultSpaces: [], lastSpaces: [], surveys: [], photoRoot: ''
+  cur: null, idx: 0, phrases: [], tags: SEED_TAGS.slice(), curType: '알고 계셔야 할 것', curTag: '', curWhole: false, menuFor: null, menuCtx: 'memo', cType: '알고 계셔야 할 것', cTag: '', defaultSpaces: [], lastSpaces: [], surveys: [], photoRoot: ''
 };
 
 // ═════════ 서버 ═════════
@@ -427,7 +427,10 @@ window.addEventListener('beforeunload', function (e) { if (saving || saveTimer &
 
 function spaceOf(id) { var s = S.doc.spaces.filter(function (x) { return x.photoIds.indexOf(id) >= 0; })[0]; return s ? s.name : ''; }
 function sortedCount() { var n = 0; S.doc && S.doc.spaces.forEach(function (s) { n += s.photoIds.length; }); return n; }
-function notesOf(name) { return S.doc.notes.filter(function (n) { return n.space === name; }); }
+function notesOf(name) {
+  var l = S.doc.notes.filter(function (n) { return n.space === name; });
+  return l.filter(function (n) { return !n.photoId; }).concat(l.filter(function (n) { return n.photoId; }));   // 공간 전체 메모가 맨 위
+}
 function photoIdx(id) { for (var i = 0; i < S.photos.length; i++) if (S.photos[i].id === id) return i; return -1; }
 
 function counts() {
@@ -676,15 +679,16 @@ function drawViewer() {
   var on = $('strip').querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function drawNotes() {
+  if (S.wholeFor !== S.cur) { S.wholeFor = S.cur; S.curWhole = false; }   // 공간을 바꾸면 「이 사진」으로 돌아갑니다
   var list = notesOf(S.cur), pid = curPhoto();
   $('memoSpace').textContent = S.cur || '메모';
   $('memoN').textContent = list.length ? list.length + '줄' : '';
   $('notes').innerHTML = list.length ? list.map(function (n) {
     var k = n.photoId ? curSpace() && curSpace().photoIds.indexOf(n.photoId) : -1;
-    return '<li data-id="' + n.id + '" class="' + (pid && n.photoId === pid ? 'cur' : '') + '"><div class="tx">' + esc(n.text) + '</div>' +
+    return '<li data-id="' + n.id + '" class="' + (pid && n.photoId === pid ? 'cur' : '') + (n.photoId ? '' : ' whole') + '"><div class="tx">' + esc(n.text) + '</div>' +
       '<div class="meta"><button data-mt title="어디로 갈지 바꾸기">' + esc(lab(n.type)) + '</button>' +
       (n.tag ? '<i>·</i><button data-mg title="옵션 바꾸기">' + esc(n.tag) + '</button>' : '<button data-mg class="addtag">+ 옵션</button>') +
-      '<i>·</i><button data-mp title="붙은 사진 바꾸기">' + (k >= 0 ? '사진 ' + (k + 1) : '사진 없음') + '</button><i>·</i><button data-edit>고치기</button></div>' +
+      '<i>·</i><button data-mp title="붙은 사진 바꾸기">' + (k >= 0 ? '사진 ' + (k + 1) : '<span class="wh">공간 전체</span>') + '</button><i>·</i><button data-edit>고치기</button></div>' +
       '<button class="x" data-del aria-label="지우기">' + ICON.x + '</button></li>';
   }).join('') : '<li class="emptynote">사진을 넘겨 보며 아래에서 메모 종류를 고르고,<br>짧게 한 줄 적은 뒤 Enter.<br>적을 게 없는 공간은 건너뛰셔도 됩니다.</li>';
   drawPick();
@@ -695,14 +699,18 @@ function drawPick() {
   $('typeTx').textContent = lab(S.curType);
   $('tagTx').textContent = S.curTag || '옵션';
   $('tagBtn').classList.toggle('has', !!S.curTag);
+  var whole = S.curWhole || !pid;
+  Array.prototype.forEach.call($('whereSeg').children, function (b) { b.classList.toggle('on', (b.dataset.w === '1') === whole); b.disabled = !pid; });
+  $('whereSeg').title = pid ? '' : '이 공간에 사진이 없어 공간 전체 메모로 적습니다';
   var dot = function (v) { return v === 2 ? '●<sup>⚠️</sup>' : v ? '●' : ''; };
   $('guide').innerHTML = '<div class="gh"><span></span><span>실측 사진</span><span>운영 페이지</span><span>보고서</span></div>' +
     TYPES.map(function (t) {
       var g = GOES[t];
       return '<div class="gr' + (t === S.curType ? ' on' : '') + '" data-gt="' + esc(t) + '"><span>' + esc(lab(t)) + '</span><i>' + dot(g[0]) + '</i><i>' + dot(g[1]) + '</i><i>' + dot(g[2]) + '</i></div>';
     }).join('') +
-    '<p class="tail">' + (pid ? '지금 보는 사진(' + (S.idx + 1) + '번)에 붙습니다' : '이 공간 메모로 들어갑니다') + ' · 고객 페이지에 공개는 따로 합니다</p>';
+    '<p class="tail">' + (whole ? '사진에 붙이지 않고 「' + esc(S.cur || '') + '」 전체 메모로 맨 위에 들어갑니다' : '지금 보는 사진(' + (S.idx + 1) + '번)에 붙습니다') + ' · 고객 페이지에 공개는 따로 합니다</p>';
 }
+$('whereSeg').onclick = function (e) { var b = e.target.closest('[data-w]'); if (!b || b.disabled) return; S.curWhole = b.dataset.w === '1'; drawPick(); $('noteIn').focus(); };
 $('guide').onclick = function (e) { var t = e.target.closest('[data-gt]'); if (t) { S.curType = t.dataset.gt; drawPick(); $('noteIn').focus(); } };
 
 // ── 고르는 창 (종류 · 옵션) — 입력부와 이미 적은 메모가 같은 창을 씁니다 ──
@@ -746,7 +754,7 @@ function openPhotoMenu(anchor, noteId) {
   closeMenus(); var n = noteById(noteId), sp = curSpace(); if (!n || !sp) return;
   $('photoMenu').innerHTML = '<div class="mhead">이 메모를 붙일 사진</div><div class="pgridm">' +
     sp.photoIds.map(function (id, i) { return '<div class="pm' + (id === n.photoId ? ' cur' : '') + '" data-pid="' + id + '"><img src="' + thumb(id, 200) + '" alt=""><span>' + (i + 1) + '</span></div>'; }).join('') +
-    '</div><div class="it none' + (n.photoId ? '' : ' cur') + '" data-pid=""><div class="t"><b>사진 없이 — 공간 전체 메모</b></div>' + ICON.check + '</div>';
+    '</div><div class="it none' + (n.photoId ? '' : ' cur') + '" data-pid=""><div class="t"><b>공간 전체 — 사진에 붙이지 않음</b></div>' + ICON.check + '</div>';
   $('photoMenu').querySelectorAll('.it > .ic').forEach(function (x) { x.classList.add('ck'); });
   placeMenu($('photoMenu'), anchor);
   S.menuFor = noteId;
@@ -903,7 +911,7 @@ $('noteIn').addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' || e.isComposing) return;
   e.preventDefault();
   var t = (open && npI >= 0 ? list[npI] : this.value).trim(); if (!t || !S.cur) return;
-  S.doc.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: t, type: S.curType, tag: S.curTag, space: S.cur, photoId: curPhoto(), at: new Date().toISOString() });
+  S.doc.notes.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: t, type: S.curType, tag: S.curTag, space: S.cur, photoId: S.curWhole ? null : curPhoto(), at: new Date().toISOString() });
   S.curTag = '';
   this.value = ''; npI = -1; $('notePop').classList.add('hide');
   touch(); drawNotes(); drawViewer(); draw3list();
