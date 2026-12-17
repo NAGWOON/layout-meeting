@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17d';
+var VER = '2026-12-17e';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -17,12 +17,19 @@ function 실측기록() { console.table(기록.slice(-40)); return 기록.slice(
 
 // 종류 = 어디로 가는지 (1차). 옵션 = 그 안의 꼬리표 (2차, 노션처럼 만들어 쓰고 서버에 남음)
 var TYPES = ['알고 계셔야 할 것', '정해야 할 것', '할 일', '치수', '설비 위치'];
+// 저장 값(왼쪽)은 그대로 두고 보이는 이름만 바꿉니다 (12/17 대표 A안) — 이미 적은 메모·서버와 맞추려고
+var LABEL = { '알고 계셔야 할 것': '고객 안내', '정해야 할 것': '고객과 결정', '할 일': '우리 할 일', '치수': '치수', '설비 위치': '설비 위치' };
+function lab(t) { return LABEL[t] || t; }
+// 어디로 가는지 — [실측 사진, 운영 페이지, 보고서]
+var GOES = {
+  '알고 계셔야 할 것': [1, 0, 1], '정해야 할 것': [2, 1, 1], '할 일': [0, 1, 1], '치수': [0, 1, 1], '설비 위치': [1, 1, 1]
+};
 var DEST = {
-  '알고 계셔야 할 것': '고객 실측 사진 페이지',
-  '정해야 할 것': '운영 페이지 체크 · 고객 페이지에 표시',
-  '할 일': '운영 페이지 체크 · 내부만',
-  '치수': '운영 페이지 치수 표 · 내부만',
-  '설비 위치': '운영 페이지 표 · 고객 실측 사진 페이지'
+  '알고 계셔야 할 것': '실측 사진에 표기 · 보고서에 들어감',
+  '정해야 할 것': '실측 사진에 ⚠️ 표기 · 운영 페이지에 체크로 · 보고서에 들어감',
+  '할 일': '운영 페이지에 체크로 · 보고서에 들어감 · 고객에겐 안 보임',
+  '치수': '운영 페이지 치수 표에 · 보고서에 들어감 · 고객에겐 안 보임',
+  '설비 위치': '실측 사진에 표기 · 운영 페이지 표에 · 보고서에 들어감'
 };
 var SEED_TAGS = ['철거비 영향', '이동 여부 확인', '자재 확인', '하자·누수 흔적'];
 var EXTRA_SPACES = ['드레스룸', '대피공간', '주방 발코니', '세탁실', '복도', '침실 3', '분전함 통신함', '실외기실', '기타'];
@@ -669,23 +676,26 @@ function drawNotes() {
   $('notes').innerHTML = list.length ? list.map(function (n) {
     var k = n.photoId ? curSpace() && curSpace().photoIds.indexOf(n.photoId) : -1;
     return '<li data-id="' + n.id + '" class="' + (pid && n.photoId === pid ? 'cur' : '') + '"><div class="tx">' + esc(n.text) + '</div>' +
-      '<div class="meta"><button data-mt title="어디로 갈지 바꾸기">' + esc(n.type) + '</button>' +
+      '<div class="meta"><button data-mt title="어디로 갈지 바꾸기">' + esc(lab(n.type)) + '</button>' +
       (n.tag ? '<i>·</i><button data-mg title="옵션 바꾸기">' + esc(n.tag) + '</button>' : '<button data-mg class="addtag">+ 옵션</button>') +
       (k >= 0 ? '<i>·</i><button data-jump>사진 ' + (k + 1) + '</button>' : '') + '</div>' +
       '<button class="x" data-del aria-label="지우기">' + ICON.x + '</button></li>';
-  }).join('') : '<li class="emptynote">사진을 넘겨 보며 아래에서 어디로 갈지 고르고,<br>짧게 한 줄 적은 뒤 Enter.<br>적을 게 없는 공간은 건너뛰셔도 됩니다.</li>';
+  }).join('') : '<li class="emptynote">사진을 넘겨 보며 아래에서 메모 종류를 고르고,<br>짧게 한 줄 적은 뒤 Enter.<br>적을 게 없는 공간은 건너뛰셔도 됩니다.</li>';
   drawPick();
 }
 // 입력부 — 종류·옵션 단추와 맨 아래 안내
 function drawPick() {
   var pid = curPhoto();
-  $('typeTx').textContent = S.curType;
+  $('typeTx').textContent = lab(S.curType);
   $('tagTx').textContent = S.curTag || '옵션';
   $('tagBtn').classList.toggle('has', !!S.curTag);
-  $('guide').innerHTML = TYPES.map(function (t) {
-    var on = t === S.curType ? ' class="on"' : '';
-    return '<dt data-gt="' + esc(t) + '"' + on + '>' + esc(t) + '</dt><dd data-gt="' + esc(t) + '"' + on + '>' + esc(DEST[t]) + '</dd>';
-  }).join('') + '<dd class="tail">모든 메모는 보고서 초안 재료로도 들어갑니다 · ' + (pid ? '지금 보는 사진(' + (S.idx + 1) + '번)에 붙습니다' : '이 공간 메모로 들어갑니다') + '</dd>';
+  var dot = function (v) { return v === 2 ? '●<sup>⚠️</sup>' : v ? '●' : ''; };
+  $('guide').innerHTML = '<div class="gh"><span></span><span>실측 사진</span><span>운영 페이지</span><span>보고서</span></div>' +
+    TYPES.map(function (t) {
+      var g = GOES[t];
+      return '<div class="gr' + (t === S.curType ? ' on' : '') + '" data-gt="' + esc(t) + '"><span>' + esc(lab(t)) + '</span><i>' + dot(g[0]) + '</i><i>' + dot(g[1]) + '</i><i>' + dot(g[2]) + '</i></div>';
+    }).join('') +
+    '<p class="tail">' + (pid ? '지금 보는 사진(' + (S.idx + 1) + '번)에 붙습니다' : '이 공간 메모로 들어갑니다') + ' · 고객 페이지에 공개는 따로 합니다</p>';
 }
 $('guide').onclick = function (e) { var t = e.target.closest('[data-gt]'); if (t) { S.curType = t.dataset.gt; drawPick(); $('noteIn').focus(); } };
 
@@ -707,8 +717,8 @@ function closeMenus() {
 function openTypeMenu(anchor, noteId) {
   closeMenus(); S.menuFor = noteId || null;
   var cur = noteId ? noteById(noteId).type : S.curType;
-  $('typeMenu').innerHTML = '<div class="mhead">어디로 갈지</div>' + TYPES.map(function (t) {
-    return '<div class="it' + (t === cur ? ' cur' : '') + '" data-v="' + esc(t) + '"><div class="t"><b>' + esc(t) + '</b><small>' + esc(DEST[t]) + '</small></div>' + ICON.check + '</div>';
+  $('typeMenu').innerHTML = '<div class="mhead">어떤 메모인가요</div>' + TYPES.map(function (t) {
+    return '<div class="it' + (t === cur ? ' cur' : '') + '" data-v="' + esc(t) + '"><div class="t"><b>' + esc(lab(t)) + '</b><small>' + esc(DEST[t]) + '</small></div>' + ICON.check + '</div>';
   }).join('');
   $('typeMenu').querySelectorAll('.ic').forEach(function (x) { x.classList.add('ck'); });
   if (!noteId) $('typeBtn').classList.add('open');
