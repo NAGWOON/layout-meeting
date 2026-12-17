@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-17a';
+var VER = '2026-12-17b';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -137,6 +137,14 @@ function go(mode) {
 var UP = { items: [], folderId: '', existing: [], failed: [] };
 function upReset() {
   UP = { items: [], folderId: '', existing: [], failed: [] };
+  var m = null; try { m = JSON.parse(localStorage.getItem('dsf_upmark:' + S.site) || 'null'); } catch (e) { }
+  var warn = $('upWarn');
+  if (m && m.state !== 'done' && Date.now() - m.at < 3 * 864e5) {
+    warn.textContent = '지난번 올리기가 ' + m.total + '장 중 ' + m.done + '장에서 멈췄습니다. 같은 사진을 다시 고르시면 이미 올라간 사진은 건너뜁니다.';
+    warn.classList.remove('hide');
+    if (m.state === 'run') upLog({ total: m.total, done: m.done, failed: m.total - m.done, err: '화면이 중간에 닫히거나 다시 열림', date2: m.date });
+    m.state = 'seen'; try { localStorage.setItem('dsf_upmark:' + S.site, JSON.stringify(m)); } catch (e) { }
+  } else warn.classList.add('hide');
   $('upPick').classList.remove('hide'); $('upSel').classList.add('hide'); $('upRun').classList.add('hide'); $('upDone').classList.add('hide');
   $('upInput').value = '';
 }
@@ -148,7 +156,7 @@ $('upInput').addEventListener('change', function () {
   Promise.all(files.map(function (f) {
     return readExifTime(f).then(function (t) {
       var d = t || new Date(f.lastModified || Date.now());
-      return { file: f, time: d, exif: !!t, on: true, url: URL.createObjectURL(f) };
+      return { file: f, time: d, exif: !!t, on: true, url: '' };
     });
   })).then(function (items) {
     items.sort(function (a, b) { return a.time - b.time; });
@@ -158,13 +166,43 @@ $('upInput').addEventListener('change', function () {
     var best = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0] || today();
     $('upDate').value = best;
     upDraw();
+    thumbQueue(items.slice());
   });
 });
+// 폰은 원본(1,200만 화소)을 여러 장 그리면 메모리가 넘쳐 탭이 조용히 다시 열립니다 (12/17 상록 — 폴더만 생기고 0장).
+// 미리보기는 240px 로 줄인 것을 한 장씩 만들어 씁니다.
+function thumbQueue(list) {
+  var x = list.shift(); if (!x) return;
+  smallPic(x.file, 240, 0.7).then(function (u) {
+    x.url = u || '';
+    var el = $('upGrid').querySelector('[data-i="' + UP.items.indexOf(x) + '"] img');
+    if (el && u) el.src = u;
+    setTimeout(function () { thumbQueue(list); }, 0);
+  });
+}
+function smallPic(file, side, q) {
+  return new Promise(function (done) {
+    var ended = false, fin = function (v) { if (!ended) { ended = true; done(v); } };
+    var timer = setTimeout(function () { fin(''); }, 8000);
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, side / Math.min(w, h));
+        var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var out = c.toDataURL('image/jpeg', q);
+        c.width = c.height = 0; img.src = ''; URL.revokeObjectURL(url); clearTimeout(timer); fin(out);
+      } catch (e) { URL.revokeObjectURL(url); clearTimeout(timer); fin(''); }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); clearTimeout(timer); fin(''); };
+    img.src = url;
+  });
+}
 function dstr(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
 function hms(d) { return p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()); }
 function upDraw() {
   $('upGrid').innerHTML = UP.items.map(function (x, i) {
-    return '<div class="ph' + (x.on ? '' : ' off') + '" data-i="' + i + '"><img src="' + x.url + '" alt="" loading="lazy"><span class="tm">' +
+    return '<div class="ph' + (x.on ? '' : ' off') + '" data-i="' + i + '"><img src="' + (x.url || 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=') + '" alt=""><span class="tm">' +
       p2(x.time.getHours()) + ':' + p2(x.time.getMinutes()) + '</span><span class="ck">' + ICON.check + '</span></div>';
   }).join('');
   upCount();
@@ -199,11 +237,16 @@ $('upRetry').onclick = function () {
 };
 function upRun(list) {
   var total = list.length, done = 0, skipped = 0;
-  UP.failed = [];
+  UP.failed = []; UP.lastErr = '';
+  var lock = null;
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () { }); } catch (e) { }
+  function mark(state) { try { localStorage.setItem('dsf_upmark:' + S.site, JSON.stringify({ date: UP.date, total: total, done: done, state: state, at: Date.now() })); } catch (e) { } }
+  mark('run');
   var queue = list.slice();
   function tick() {
     $('upBar').style.width = (total ? (done / total) * 100 : 100) + '%';
     $('upRunTxt').textContent = done + ' / ' + total + '장';
+    mark('run');
   }
   tick();
   function worker() {
@@ -212,14 +255,20 @@ function upRun(list) {
     if (UP.existing.indexOf(x.name) >= 0) { done++; skipped++; tick(); return worker(); }
     return upOne(x, 3).then(function (ok) { if (ok) done++; else UP.failed.push(x); tick(); return worker(); });
   }
-  return Promise.all([worker(), worker()]).then(function () {
+  var n = wide() ? 2 : 1;                           // 폰은 한 장씩 (메모리)
+  var ws = []; for (var k = 0; k < n; k++) ws.push(worker());
+  return Promise.all(ws).then(function () {
+    try { if (lock) lock.release(); } catch (e) { }
+    upLog({ total: total, done: done, skipped: skipped, failed: UP.failed.length, err: UP.lastErr });
     loadList();
     if (UP.failed.length) {
+      mark('failed');
       $('upRunTxt').textContent = done + ' / ' + total + '장 올림';
-      $('upRunSub').textContent = UP.failed.length + '장을 못 올렸습니다. 신호가 좋은 곳에서 다시 눌러 주세요';
+      $('upRunSub').textContent = UP.failed.length + '장을 못 올렸습니다 — ' + (UP.lastErr || '까닭 모름') + '. 다시 누르면 올라간 사진은 건너뜁니다';
       $('upRetry').classList.remove('hide');
       return;
     }
+    mark('done');
     $('upRun').classList.add('hide'); $('upDone').classList.remove('hide');
     $('upDoneTxt').textContent = md(UP.date) + ' 실측 사진 ' + total + '장을 올렸습니다' + (skipped ? ' (이미 있던 ' + skipped + '장 건너뜀)' : '');
   });
@@ -227,9 +276,15 @@ function upRun(list) {
 function upOne(x, tries) {
   return shrink(x.file).then(fileToBase64).then(function (b64) {
     return api('surveyUpload', { sitePageId: S.site, folderId: UP.folderId, filename: x.name, base64: b64 }, 120000);
-  }).then(function () { UP.existing.push(x.name); return true; }).catch(function () {
+  }).then(function () { UP.existing.push(x.name); return true; }).catch(function (e) {
+    UP.lastErr = String(e && e.message || e).slice(0, 120);
+    $('upRunSub').textContent = '다시 시도 중 — ' + UP.lastErr;
     return tries > 1 ? upOne(x, tries - 1) : false;
   });
+}
+function upLog(r) {
+  r.date = UP.date; r.ua = navigator.userAgent.slice(0, 120); r.ver = VER;
+  api('surveyUploadLog', { sitePageId: S.site, r: r }, 30000).catch(function () { });
 }
 function shrink(file) {
   // 긴 변 3000px · 품질 .85 (보고앱과 같음). 못 줄이면 원본 그대로 — 사진을 잃는 것보다 느린 게 낫습니다
@@ -244,7 +299,7 @@ function shrink(file) {
           if (!w || !h || k >= 1) { clearTimeout(timer); URL.revokeObjectURL(url); return fin(file); }
           var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          c.toBlob(function (b) { clearTimeout(timer); URL.revokeObjectURL(url); fin(b && b.size && b.size < file.size ? b : file); }, 'image/jpeg', 0.85);
+          c.toBlob(function (b) { clearTimeout(timer); URL.revokeObjectURL(url); c.width = c.height = 0; img.src = ''; fin(b && b.size && b.size < file.size ? b : file); }, 'image/jpeg', 0.85);
         } catch (e) { clearTimeout(timer); fin(file); }
       };
       img.onerror = function () { clearTimeout(timer); fin(file); };
