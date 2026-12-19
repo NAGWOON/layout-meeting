@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-18o';
+var VER = '2026-12-19a';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -25,11 +25,11 @@ var GOES = {
   '알고 계셔야 할 것': [1, 0, 1], '정해야 할 것': [2, 1, 1], '할 일': [0, 1, 1], '치수': [0, 1, 1], '설비 위치': [1, 1, 1]
 };
 var DEST = {
-  '알고 계셔야 할 것': '실측 사진에 표기 · 보고서에 들어감',
-  '정해야 할 것': '실측 사진에 ⚠️ 표기 · 운영 페이지에 체크로 · 보고서에 들어감',
+  '알고 계셔야 할 것': '실측 사진에 표기 · 보고서 「미리 알아두실 것」에 들어감',
+  '정해야 할 것': '실측 사진에 ⚠️ 표기 · 운영 페이지에 체크로 · 보고서 「함께 정할 것」에 들어감',
   '할 일': '운영 페이지에 체크로 · 보고서에 들어감 · 고객에겐 안 보임',
   '치수': '운영 페이지 치수 표에 · 보고서에 들어감 · 고객에겐 안 보임',
-  '설비 위치': '실측 사진에 표기 · 운영 페이지 표에 · 보고서에 들어감'
+  '설비 위치': '실측 사진에 표기 · 운영 페이지 표에 · 보고서 「집 전체」 설비 위치에 들어감'
 };
 var SEED_TAGS = ['철거비 영향', '이동 여부 확인', '자재 확인', '하자·누수 흔적'];
 // 마무리 — 집 전체 메모는 공간 이름 「공통」 으로 같은 메모 목록에 둡니다 (내용이 한 곳에만 있게)
@@ -988,10 +988,17 @@ function lineHtml(id, text) {
     return '<u class="fx' + (h.b ? '' : ' gap') + '" data-h="' + i + '" title="원래: ' + esc(h.a ? '「' + h.a + '」' : '없음') + ' — 누르면 원래 글자로">' + esc(h.b) + '</u>';
   }).join('');
 }
-function ln(l) { return '<span class="ln" data-line="' + l.id + '">' + lineHtml(l.id, l.text) + '</span>' + (l.money ? ' 💰' : ''); }
+/** 숫자+단위만 굵게 (노션과 같은 규칙 rm_조각) — 태그 밖 글자에만 */
+function nums(html) {
+  return html.split(/(<[^>]+>)/).map(function (s) {
+    if (!s || s.charAt(0) === '<') return s;
+    RM_숫자단위.lastIndex = 0;
+    return s.replace(RM_숫자단위, function (m) { return '<b class="num">' + m + '</b>'; });
+  }).join('');
+}
+function ln(l, noMoney) { return '<span class="ln" data-line="' + l.id + '">' + nums(lineHtml(l.id, l.text)) + '</span>' + (l.money && !noMoney ? ' 💰' : ''); }
 function lb(id, k, v, ph) { return '<span class="lb' + (v ? '' : ' lbph') + '" data-lid="' + id + '" data-k="' + k + '">' + (v ? esc(v) : (ph || '—')) + '</span>'; }
-function sechead(id, emo, head, tail) { return '<div class="sh" id="' + id + '">' + emo + ' <b>' + head + '</b> — ' + tail + '</div>'; }
-
+function sechead(id, name) { return '<h2 class="h2" id="' + id + '">' + esc(name) + '</h2>'; }
 function draw4() {
   var R = model();
   drawToc(R); drawPaper(R); drawProof();
@@ -999,53 +1006,57 @@ function draw4() {
 }
 function drawPaper(R) {
   var open = {}; Array.prototype.forEach.call($('paper').querySelectorAll('details[open][data-k]'), function (d) { open[d.dataset.k] = 1; });
-  var h = '<div class="pg-icon">📋</div><h1 class="pg-title" id="sec-head">' + esc(R.title) + '</h1>' +
-    '<div class="pg-meta"><span>실측일 ' + esc(fmtDay(R.date)) + '</span><i></i><span>사진 ' + R.photos + '장</span><i></i><span>공간 ' + R.spaceCount + '</span></div>' +
-    '<div class="nq">' + esc(R.intro) + '</div><hr>';
+  var S2 = rm_요약(R);
+  var h = '<div class="pg-icon">📋</div><h1 class="pg-title" id="sec-head">' + esc(R.title.replace(/ 현장실측 보고서$/, ' · 현장실측 보고서')) + '</h1>' +
+    '<p class="pg-meta">실측 ' + esc(String(R.date || '').replace(/-/g, '.')) + ' · 다시필디자인 · 공간 ' + R.spaceCount + ' · 사진 ' + R.photos + '</p>' +
+    '<div class="cols top"><div class="callout grey sum"><span class="ce">📋</span><div>' + esc(S2.lead) + '<b>' + esc(S2.dec) + '</b>' + esc(S2.mid) + '<b>' + esc(S2.know) + '</b>' + esc(S2.tail) +
+    '<div class="gr">' + esc(S2.stats) + '</div></div></div>' +
+    '<div class="ntoc">' + [['sec-common', RM_장.common, R.common.length || R.equip.length], ['sec-details', RM_장.details, R.details.length], ['sec-notice', RM_장.notice, R.notice.length], ['sec-decisions', RM_장.decisions, R.decisions.length]]
+      .filter(function (x) { return x[2]; }).map(function (x) { return '<a data-go="' + x[0] + '">' + esc(x[1]) + '</a>'; }).join('') + '</div></div>';
   var any = R.common.length || R.equip.length || R.details.length;
   if (R.common.length || R.equip.length) {
-    h += sechead('sec-common', '📐', 'COMMON', '집 전체에 해당하는 사항');
+    h += sechead('sec-common', RM_장.common);
     R.common.forEach(function (c) {
-      h += '<details class="h3" data-k="c' + c.id + '"' + (open['c' + c.id] ? ' open' : '') + '><summary>' + lb(c.id, 'label', c.title) + '</summary><div class="tbody">' +
-        '<div class="callout blue"><span class="ce">💡</span><div>' + ln({ id: c.id, text: c.text, money: c.money }) + '</div></div></div></details>';
+      h += '<details class="h3" data-k="c' + c.id + '"' + (open['c' + c.id] ? ' open' : '') + '><summary>' + lb(c.id, 'label', c.title) + (c.money ? ' 💰' : '') + '</summary><div class="tbody">' +
+        '<div class="callout blue"><span class="ce">💡</span><div>' + ln({ id: c.id, text: c.text }) + '</div></div></div></details>';
     });
     if (R.equip.length) {
-      h += '<details class="h3" data-k="equip"' + (open.equip ? ' open' : '') + '><summary>🔌 설비 위치 [참고 정보]</summary><div class="tbody"><p>집 안 주요 설비의 위치입니다.</p><ul>' +
+      h += '<details class="h3" data-k="equip"' + (open.equip ? ' open' : '') + '><summary>🔌 설비 위치 <span class="gr">참고 정보</span></summary><div class="tbody"><ul>' +
         R.equip.map(function (e) { return '<li><b>' + esc(e.where) + '</b> — ' + ln(e) + '</li>'; }).join('') + '</ul></div></details>';
     }
-    h += '<hr>';
   }
   if (R.details.length) {
-    h += sechead('sec-details', '🔍', 'DETAILS', '세부 내용') + '<p class="gp">항목을 누르면 설명과 사진이 펼쳐집니다.</p>';
+    h += sechead('sec-details', RM_장.details) + '<p class="gp">항목을 누르면 설명과 사진이 펼쳐집니다.</p>';
     R.details.forEach(function (d) {
-      h += '<details data-k="d' + esc(d.space) + '"' + (open['d' + d.space] ? ' open' : '') + '><summary><b><span class="no">' + d.no + '</span>  ' + (d.emoji ? d.emoji + ' ' : '') + esc(rm_공간이름(d.space)) + ' — ' +
-        '<span class="lb" data-sp="' + esc(d.space) + '">' + esc(d.summary) + '</span></b></summary><div class="tbody"><ul>' +
-        d.lines.map(function (l) { return '<li>' + ln(l) + '</li>'; }).join('') + '</ul>' +
-        (d.photos.length ? '<div class="thumbs">' + d.photos.map(function (id) { return '<img src="' + thumb(id, 480) + '" alt="" loading="lazy">'; }).join('') + '</div>' : '') +
-        '</div></details>';
+      var 글 = d.lines.map(function (l) { return l.money ? '<div class="callout yellow"><span class="ce">💰</span><div>' + ln(l, true) + '</div></div>' : '<ul><li>' + ln(l) + '</li></ul>'; }).join('');
+      var A = [], B = [];
+      d.photos.forEach(function (id, i) { (i % 2 ? B : A).push('<img src="' + thumb(id, 480) + '" alt="" loading="lazy">'); });
+      var body = d.photos.length ? '<div class="cols c' + (B.length ? 3 : 2) + '"><div>' + 글 + '</div><div class="pcol">' + A.join('') + '</div>' + (B.length ? '<div class="pcol">' + B.join('') + '</div>' : '') + '</div>' : 글;
+      h += '<details data-k="d' + esc(d.space) + '"' + (open['d' + d.space] ? ' open' : '') + '><summary><span><span class="no">' + d.no + '</span>  ' + (d.emoji ? d.emoji + ' ' : '') + '<b>' + esc(rm_공간이름(d.space)) + '</b> <span class="gr">— ' +
+        '<span class="lb" data-sp="' + esc(d.space) + '">' + esc(d.summary) + '</span></span>' + (d.money ? ' 💰' : '') + '</span></summary><div class="tbody">' + body + '</div></details>';
     });
-    h += '<hr>';
   }
   if (R.notice.length) {
-    h += sechead('sec-notice', '📌', 'NOTICE', '고객님이 알고 계셔야 할 것') +
+    h += sechead('sec-notice', RM_장.notice) +
       '<table><thead><tr><th>항목</th><th>안내 내용</th></tr></thead><tbody>' + R.notice.map(function (r) {
-        return '<tr><td class="c1">' + (r.no ? '<span class="no">' + r.no + '</span>  ' : '') + lb(r.id, 'label', r.item) + (r.money ? ' 💰' : '') + '</td><td>' + ln({ id: r.id, text: r.text }) + '</td></tr>';
-      }).join('') + '</tbody></table><hr>';
+        return '<tr><td class="c1"><span class="gr">' + esc(r.space) + '</span>  ' + lb(r.id, 'label', r.item) + (r.money ? ' 💰' : '') + '</td><td>' + ln({ id: r.id, text: r.text }) + '</td></tr>';
+      }).join('') + '</tbody></table>';
   }
   if (R.decisions.length) {
-    h += sechead('sec-decisions', '✅', 'DECISIONS', '고객님과 정해야 할 것') +
-      '<table class="dec"><thead><tr><th>정할 것</th><th>선택지</th><th>다시필 의견</th><th>결정 내용</th></tr></thead><tbody>' + R.decisions.map(function (r) {
-        return '<tr><td class="c1"><span class="gr">' + esc(r.space) + '</span>  <b>' + lb(r.id, 'label', r.name) + '</b></td><td>' + lb(r.id, 'options', r.options) + '</td><td>' + lb(r.id, 'opinion', r.opinion) + '</td><td></td></tr>';
+    var op = R.decisions.some(function (r) { return r.opinion; });
+    h += sechead('sec-decisions', RM_장.decisions) +
+      '<table class="dec' + (op ? '' : ' noop') + '"><thead><tr><th>정할 것</th><th>선택지</th><th class="opc">다시필 의견' + (op ? '' : ' <small>비어 있으면 노션에선 빠짐</small>') + '</th><th>결정 내용</th></tr></thead><tbody>' + R.decisions.map(function (r) {
+        return '<tr><td class="c1"><span class="gr">' + esc(r.space) + '</span>  ' + lb(r.id, 'label', r.name) + (r.money ? ' 💰' : '') + '</td><td>' + lb(r.id, 'options', r.options) + '</td><td class="opc">' + lb(r.id, 'opinion', r.opinion) + '</td><td></td></tr>';
       }).join('') + '</tbody></table>';
   }
   if (!any && !R.notice.length && !R.decisions.length) h += '<p class="empty">메모 단계에서 「고객 안내」 「고객과 결정」 「설비 위치」로 적은 줄이 여기 보고서로 모입니다.</p>';
-  h += '<div class="callout grey" id="sec-photos"><span class="ce">💬</span><div>📷 실측 원본 사진 전체 — <span class="mention">↗ 실측 사진</span></div></div>';
+  h += '<div class="callout grey end" id="sec-photos"><span class="ce">📷</span><div>실측 원본 사진 전체 — <span class="mention">↗ 실측 사진</span><div class="gr">' + esc(RM_다음단계) + '</div></div></div>';
   var keep = $('paperWrap').scrollTop;
   $('paper').innerHTML = h;
   $('paperWrap').scrollTop = keep;
   if (S.hl) { var el = $('paper').querySelector('[data-line="' + S.hl + '"]'); if (el) el.classList.add('hl'); }
 }
-var TOC = [['sec-head', 'head', '머리말'], ['sec-common', 'common', '집 전체'], ['sec-details', 'details', '세부 내용'], ['sec-notice', 'notice', '알고 계셔야 할 것'], ['sec-decisions', 'decisions', '정해야 할 것'], ['sec-photos', 'photos', '실측 사진']];
+var TOC = [['sec-head', 'head', '실측 개요'], ['sec-common', 'common', '집 전체'], ['sec-details', 'details', '공간별 실측'], ['sec-notice', 'notice', '미리 알아두실 것'], ['sec-decisions', 'decisions', '함께 정할 것'], ['sec-photos', 'photos', '실측 사진']];
 function drawToc(R) {
   var n = { 'sec-head': '', 'sec-common': R.common.length + (R.equip.length ? 1 : 0), 'sec-details': R.details.length, 'sec-notice': R.notice.length, 'sec-decisions': R.decisions.length, 'sec-photos': R.photos };
   $('toc').innerHTML = '<div class="toch">보고서 목차</div>' + TOC.map(function (x) {
@@ -1085,6 +1096,8 @@ function itemFor(n) {
 }
 $('paper').addEventListener('click', function (e) {
   if (e.target.closest('[contenteditable="true"], textarea')) return;
+  var go = e.target.closest('[data-go]');
+  if (go) { var el = $(go.dataset.go); if (el) $('paperWrap').scrollTo({ top: el.offsetTop - 14, behavior: 'smooth' }); return; }
   var fx = e.target.closest('u.fx');
   if (fx) { e.preventDefault(); revertHunk(fx.closest('.ln').dataset.line, +fx.dataset.h); return; }
   var l = e.target.closest('.ln');
