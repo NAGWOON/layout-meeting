@@ -13,7 +13,10 @@
  *    spaces[이름] = { summary, src }
  * ═══════════════════════════════════════════════════════════════ */
 var RM_공통 = '공통', RM_결정 = '정해야 할 것', RM_안내 = '알고 계셔야 할 것', RM_설비 = '설비 위치';
-var RM_머리말 = '다시필디자인이 직접 수행한 현장실측 결과입니다. 공사 착수 전 확인이 필요한 사항을 정리했습니다.';
+var RM_머리말 = '다시필디자인이 직접 수행한 현장실측 결과입니다. 공사 착수 전 확인이 필요한 사항을 정리했습니다.';   // 12/19 부터 안 씀 (요약 콜아웃으로)
+/** 장 이름 — 12/19 대표 확정. 노션 H2 · 앱 목차 · 미리보기가 모두 이것을 씁니다 */
+var RM_장 = { common: '📐 집 전체', details: '🔍 공간별 실측', notice: '📌 미리 알아두실 것', decisions: '✅ 함께 정할 것' };
+var RM_다음단계 = '다음 단계 · 디자인 미팅에서 「함께 정할 것」을 확정합니다';
 
 function rm_글(n) { return String(n && n.text || '').replace(/\s+/g, ' ').trim(); }
 function rm_항목(doc, id) { var a = doc.ai && doc.ai.items; return a && a[id] || null; }
@@ -45,6 +48,26 @@ function rm_이모지(name) {
 /** 「철거비 영향」 옵션이 붙은 줄 — 보고서 문장 끝과 안내 표 항목에 💰 */
 function rm_돈(n) { return /철거비/.test(String(n && n.tag || '')); }
 function rm_두자리(i) { return (i < 9 ? '0' : '') + (i + 1); }
+/** 굵게는 숫자+단위에만 (12/19) — [[글, 굵게?], …] 로 나눕니다. 노션 rich_text 와 미리보기 HTML 이 같이 씁니다 */
+var RM_숫자단위 = /\d[\d,.]*(\s*[~∼-]\s*\d[\d,.]*)?\s*(mm|cm|m²|㎡|m|℃|°C|˚C|˚c|°c|도|곳|개|대|장|평|%|년|층|kg|T|미리)(?![A-Za-z])/g;
+function rm_조각(s) {
+  s = String(s || ''); var out = [], last = 0, m;
+  RM_숫자단위.lastIndex = 0;
+  while ((m = RM_숫자단위.exec(s))) {
+    if (m.index > last) out.push([s.slice(last, m.index), false]);
+    out.push([m[0], true]); last = m.index + m[0].length;
+  }
+  if (last < s.length) out.push([s.slice(last), false]);
+  return out;
+}
+/** 맨 위 요약 — 「M월 D일에 직접 실측한 결과입니다 …」 */
+function rm_요약(R) {
+  var d = String(R.date || '').split('-');
+  var day = d.length === 3 ? (+d[1]) + '월 ' + (+d[2]) + '일에 ' : '';
+  return { lead: day + '직접 실측한 결과입니다. 공사 전에 ', dec: '함께 정할 것 ' + R.decisions.length + '가지', mid: '와 ',
+    know: '미리 알아두실 것 ' + R.notice.length + '가지', tail: '를 정리했습니다.',
+    stats: '💰 비용에 영향 ' + R.money + ' · ✅ 함께 정할 것 ' + R.decisions.length + ' · 📌 미리 알아두실 것 ' + R.notice.length };
+}
 
 function rm_모델(doc, opt) {
   opt = opt || {};
@@ -71,7 +94,7 @@ function rm_모델(doc, opt) {
     photos: (doc.photos || []).length || spaces.reduce(function (k, s) { return k + s.photoIds.length; }, 0),
     spaceCount: 0, intro: RM_머리말,
     common: [], equip: [], details: [], notice: [], decisions: [],
-    outside: { todo: 0, size: 0 }
+    outside: { todo: 0, size: 0 }, money: 0
   };
   var 고객 = function (n) { return n.type === RM_안내 || n.type === RM_결정; };
 
@@ -96,12 +119,13 @@ function rm_모델(doc, opt) {
     var ai = doc.ai && doc.ai.spaces && doc.ai.spaces[name];
     var summary = ai && ai.summary ? ai.summary : list.slice(0, 2).map(function (n) { return rm_이름(doc, n); }).join(' · ');
     noOf[name] = rm_두자리(i);
-    R.details.push({ no: noOf[name], space: name, summary: summary, emoji: rm_이모지(name), lines: list.map(function (n) { return { id: n.id, text: rm_본문(doc, n), type: n.type, money: rm_돈(n) }; }), photos: photos.slice(0, 12) });
+    R.details.push({ no: noOf[name], space: name, summary: summary, emoji: rm_이모지(name), money: list.some(rm_돈), lines: list.map(function (n) { return { id: n.id, text: rm_본문(doc, n), type: n.type, money: rm_돈(n) }; }), photos: photos.slice(0, 12) });
   });
 
   notes.forEach(function (n) {
-    if (n.type === RM_안내) R.notice.push({ id: n.id, no: n.space === RM_공통 ? '' : (noOf[n.space] || ''), item: rm_이름(doc, n), text: rm_본문(doc, n), money: rm_돈(n) });
-    if (n.type === RM_결정) R.decisions.push({ id: n.id, space: rm_공간이름(n.space), name: rm_이름(doc, n), options: rm_필드(doc, n, 'options'), opinion: rm_필드(doc, n, 'opinion') });
+    if (n.type === RM_안내) R.notice.push({ id: n.id, space: rm_공간이름(n.space), no: n.space === RM_공통 ? '' : (noOf[n.space] || ''), item: rm_이름(doc, n), text: rm_본문(doc, n), money: rm_돈(n) });
+    if (n.type === RM_결정) R.decisions.push({ id: n.id, space: rm_공간이름(n.space), name: rm_이름(doc, n), options: rm_필드(doc, n, 'options'), opinion: rm_필드(doc, n, 'opinion'), money: rm_돈(n) });
+    if (고객(n) && rm_돈(n)) R.money++;
   });
 
   var used = {};
