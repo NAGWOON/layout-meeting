@@ -733,3 +733,15 @@ i[data-f7] { display:contents; }
   .paper .cols .pcol { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
   .paper .cols .pcol img { margin:0; }
 }
+/* 종이 폭 기준 (화면 폭이 아니라) — 목차·AI 칸 사이에서 종이가 좁아질 때 */
+.paperwrap { container-type:inline-size; }
+@container (max-width:760px) {
+  .paper { padding:34px 24px 48px; }
+  .paper .cols.top { grid-template-columns:minmax(0,1fr); }
+  .paper .ntoc { flex-direction:row; flex-wrap:wrap; gap:2px 12px; }
+}
+@container (max-width:600px) {
+  .paper .cols.c3, .paper .cols.c2 { grid-template-columns:minmax(0,1fr); }
+  .paper .cols .pcol { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
+  .paper .cols .pcol img { margin:0; }
+}
