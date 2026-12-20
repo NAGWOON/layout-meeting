@@ -1,6 +1,6 @@
 {
-  "name": "DASIFILL 현장 보고",
-  "short_name": "현장 보고",
+  "name": "DASIFILL",
+  "short_name": "DASIFILL",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
