@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DASIFILL 알림 시험</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#101216">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Pretendard Variable",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#16181d;min-height:100vh;padding:28px 18px;
+background:radial-gradient(70% 50% at 12% 58%,rgba(228,196,148,.55),transparent 62%),radial-gradient(75% 45% at 80% 12%,rgba(176,200,228,.55),transparent 64%),linear-gradient(168deg,#f1f2f5,#dfe2e8)}
+h1{font-size:22px;font-weight:800}.s{color:#5a616a;font-size:13.5px;margin:6px 0 20px;line-height:1.55}
+.c{background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.8);border-radius:16px;padding:14px;margin-bottom:10px;box-shadow:0 4px 12px rgba(16,18,22,.06)}
+.c b{font-size:15px}.c p{font-size:13px;color:#5a616a;margin-top:4px;line-height:1.5}
+.st{font-size:13px;margin-top:8px;font-weight:700}
+.ok{color:#1d8a4e}.no{color:#c0392b}
+button{width:100%;margin-top:10px;padding:14px;border:0;border-radius:12px;font-size:15px;font-weight:800;font-family:inherit;
+background:linear-gradient(180deg,#22252b,#101216);color:#fff}
+button.l{background:rgba(255,255,255,.7);color:#16181d;border:1px solid rgba(120,128,140,.22)}
+button:disabled{opacity:.4}
+#log{font-size:11.5px;color:#828a93;margin-top:14px;white-space:pre-wrap;word-break:break-all}
+.got{background:#1d8a4e;color:#fff;border-radius:14px;padding:14px;font-weight:800;margin-bottom:12px;display:none}
+</style></head><body>
+<div class="got" id="got">✅ 알림을 눌러서 들어오셨습니다. 시험 성공입니다.</div>
+<h1>📲 앱 알림 시험</h1>
+<div class="s">텔레그램 대신 이 휴대폰으로 알림이 오는지 보는 시험입니다. 지금 쓰시는 앱 화면은 바뀌지 않습니다.</div>
+<div class="c"><b>① 앱 로그인 확인</b><p>앱에 대표 키로 들어가 있어야 합니다.</p><div class="st" id="s1">확인 중…</div></div>
+<div class="c"><b>② 알림 켜기</b><p>누르면 「알림 허용」 창이 뜹니다. 허용을 눌러 주세요.</p><div class="st" id="s2">아직</div>
+<button id="b2">알림 켜기</button></div>
+<div class="c"><b>③ 시험 알림 보내기</b><p>누른 뒤 홈 화면으로 나가 보세요. 몇 초 안에 알림이 오면 성공입니다.</p><div class="st" id="s3"></div>
+<button id="b3" disabled>시험 알림 보내기</button></div>
+<button class="l" id="bOff">이 폰 알림 끄기</button>
+<div id="log"></div>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
+var KEY = localStorage.getItem('dsf_key') || '';
+function $(i){return document.getElementById(i)}
+function 적기(t){ $('log').textContent += t + '\n'; }
+function 상태(id, t, ok){ var e=$(id); e.textContent=t; e.className='st '+(ok===true?'ok':ok===false?'no':''); }
+function api(action, data){
+  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,key:KEY,data:data||{}})})
+    .then(function(r){return r.json();});
+}
+function b64(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); s+= '='.repeat((4-s.length%4)%4); var r=atob(s), o=new Uint8Array(r.length); for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i); return o; }
+if (/got=1/.test(location.search)) $('got').style.display='block';
+
+(async function 시작(){
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { 상태('s1','이 브라우저는 알림을 못 받습니다 (안드로이드 크롬에서 열어 주세요)',false); $('b2').disabled=true; return; }
+  if (!KEY) { 상태('s1','앱 로그인 기록이 없습니다 — 먼저 DASIFILL 앱에 키로 들어가 주세요',false); $('b2').disabled=true; return; }
+  try {
+    var r = await api('pushInfo');
+    if (r.error === 'unauthorized') { 상태('s1','키가 맞지 않습니다',false); return; }
+    if (!r.ok) { 상태('s1', r.error || '서버 준비가 안 됐습니다', false); $('b2').disabled=true; return; }
+    window.PUB = r.pub;
+    상태('s1','✓ 대표 키 확인 · 등록된 폰 '+r.폰+'대', true);
+  } catch(e){ 상태('s1','서버에 닿지 못했습니다 — '+e.message,false); return; }
+  var reg = await navigator.serviceWorker.getRegistration('./');
+  var sub = reg && await reg.pushManager.getSubscription();
+  if (sub && Notification.permission==='granted') { 상태('s2','✓ 이 폰은 알림이 켜져 있습니다',true); $('b3').disabled=false; }
+  else if (Notification.permission==='denied') 상태('s2','알림이 막혀 있습니다 — 크롬 설정 › 사이트 설정 › 알림에서 이 사이트를 허용해 주세요',false);
+})();
+
+$('b2').onclick = async function(){
+  this.disabled = true;
+  try {
+    var p = await Notification.requestPermission();
+    if (p !== 'granted') { 상태('s2','허용하지 않으셨습니다',false); this.disabled=false; return; }
+    var reg = await navigator.serviceWorker.register('sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
+    var c = await caches.open('dsf-push'); await c.put('key', new Response(KEY));   // 알림이 내용을 받아 올 때 씀
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(window.PUB) });
+    var r = await api('pushSubscribe', { sub: sub.toJSON(), ua: navigator.userAgent });
+    if (!r.ok) throw new Error(r.error || '서버 등록 실패');
+    상태('s2','✓ 알림을 켰습니다 · 등록된 폰 '+r.폰+'대',true); $('b3').disabled=false;
+  } catch(e){ 상태('s2','실패 — '+e.message,false); 적기(String(e.stack||e)); this.disabled=false; }
+};
+$('b3').onclick = async function(){
+  this.disabled = true; 상태('s3','보내는 중…');
+  try {
+    var r = await api('pushTest');
+    상태('s3', r.ok ? '✓ 보냈습니다 ('+r.보냄+'대) — 알림이 오는지 보세요' : '보내지 못했습니다 · 실패 '+(r.실패||0)+'대', !!r.ok);
+    적기(JSON.stringify(r));
+  } catch(e){ 상태('s3','실패 — '+e.message,false); }
+  this.disabled = false;
+};
+$('bOff').onclick = async function(){
+  var reg = await navigator.serviceWorker.getRegistration('./');
+  var sub = reg && await reg.pushManager.getSubscription();
+  if (sub) { await api('pushUnsubscribe',{endpoint:sub.endpoint}); await sub.unsubscribe(); }
+  상태('s2','이 폰 알림을 껐습니다'); $('b3').disabled=true;
+};
+</script></body></html>
