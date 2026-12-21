@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-19b';
+var VER = '2026-12-21a';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -462,7 +462,7 @@ function counts() {
   var live = d.notes.filter(function (n) { return String(n.text || '').trim() && !n.hide; }).length;
   $('c1').textContent = sp; $('c2').textContent = sorted + '/' + S.photos.length; $('c3').textContent = live || '';
   $('c4').textContent = '';
-  $('nextBtn').textContent = d.status === '반영함' ? '노션에 다시 올리기' : '노션에 올리기';
+  $('nextBtn').textContent = d.status === '반영함' ? '고객 보고서에 다시 올리기' : '고객 보고서에 올리기';
   $('backBtn').disabled = false; $('fwdBtn').disabled = S.step >= 4;
   if ($('fU')) { $('fU').textContent = S.photos.length - sorted; $('fA').textContent = S.photos.length; }
 }
@@ -1305,21 +1305,25 @@ function plan() {
 }
 function openApply() {
   var p = plan();
-  $('mTitle').textContent = S.doc.status === '반영함' ? '다시 반영할까요?' : '반영할까요?';
-  $('mSub').textContent = S.doc.status === '반영함' ? '같은 날짜의 노션 기록과 드라이브 정리 폴더를 지금 내용으로 바꿔 씁니다.' : '아래 네 곳에 한 번에 들어갑니다. 고객 페이지에 새로 공개되는 것은 없습니다.';
+  // 12/21 — 운영 페이지 초안 없이 고객 「📋 현장실측 보고서」 본문을 바로 바꿉니다 (대표 결정)
+  var again = S.doc.status === '반영함';
+  $('mTitle').textContent = again ? '이미 올린 보고서를 덮어씁니다' : '고객 보고서에 올릴까요?';
+  $('mSub').textContent = again
+    ? '고객 페이지 「📋 현장실측 보고서」를 지금 내용으로 바꿉니다. 지난 내용은 노션 「페이지 기록」에 남습니다.'
+    : '고객 페이지 「📋 현장실측 보고서」 본문이 이 보고서로 바뀝니다(전에 있던 안내 문구 포함). 고객은 링크를 받아야 볼 수 있습니다.';
   $('mRows').innerHTML =
-    '<li><span>보고서 초안</span><b>' + p.notes + '줄</b></li>' +
+    '<li><span>고객 실측 보고서 <small>📋 고객 페이지</small></span><b>' + p.notes + '줄</b></li>' +
     '<li><span>실측 사진 <small>노션</small></span><b>' + p.photos + '장</b></li>' +
     '<li><span>실측 기록 <small>운영 페이지</small></span><b>' + p.rec + '</b></li>' +
     '<li><span>드라이브 공간 폴더</span><b>' + p.folders + '</b></li>' +
     (p.rest ? '<li><span><small>안 나눈 사진 ' + p.rest + '장은 「기타」로 들어갑니다</small></span></li>' : '');
-  $('mBtns').innerHTML = '<button class="ghost" id="mCancel">취소</button><button class="primary" id="mGo">반영하기</button>';
+  $('mBtns').innerHTML = '<button class="ghost" id="mCancel">취소</button><button class="primary" id="mGo">' + (again ? '덮어쓰기' : '올리기') + '</button>';
   $('mCancel').onclick = closeModal; $('mGo').onclick = runApply;
   $('modal').classList.remove('hide');
 }
 function closeModal() { if (!S.applying) $('modal').classList.add('hide'); }
 $('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
-var STEPS = [['drive', '드라이브 공간 폴더'], ['notion', '노션 실측 사진'], ['ops', '운영 페이지 실측 기록'], ['draft', '실측 보고서 초안']];
+var STEPS = [['drive', '드라이브 공간 폴더'], ['notion', '노션 실측 사진'], ['ops', '운영 페이지 실측 기록'], ['draft', '고객 실측 보고서']];
 function runApply() {
   S.applying = true;
   var st = {}, links = {};
@@ -1331,7 +1335,7 @@ function runApply() {
       return '<li><span class="st">' + icon + '</span><span>' + s[1] + (x.err ? '<span class="err">' + esc(x.err) + '</span>' : '') + '</span>' + link + '</li>';
     }).join('');
   }
-  $('mTitle').textContent = '반영하는 중'; $('mSub').textContent = '창을 닫지 말아 주세요. 사진이 많으면 몇 분 걸립니다.';
+  $('mTitle').textContent = '올리는 중'; $('mSub').textContent = '창을 닫지 말아 주세요. 사진이 많으면 몇 분 걸립니다.';
   $('mBtns').innerHTML = '';
   row();
   var data = { sitePageId: S.site, date: S.date };
@@ -1362,17 +1366,17 @@ function runApply() {
       if (localStorage.getItem('dsf_owner') && localStorage.getItem('dsf_owner') !== '대표' && !MOCK) { st.draft = { state: 'ok', note: '대표 키로만 만듭니다' }; row(); return; }
       st.draft = { state: 'run', note: '미리보기와 같은 모양으로 쓰는 중' }; row();
       return api('surveyDraft', data, 360000).then(function (r) {
-        if (r.draftUrl) links.draft = r.draftUrl;
-        st.draft = { state: 'ok', note: r.skip ? r.skip : r.pan + '판 · 운영 페이지 아래' }; row();
+        if (r.reportUrl) links.draft = r.reportUrl;
+        st.draft = { state: 'ok', note: r.blocks ? (r.removed ? '덮어씀' : '새로 씀') : '' }; row();
       }).catch(fail('draft'));
     })
     .catch(function (e) { if (e.pre) toast(e.message); })
     .finally(function () {
       S.applying = false;
-      $('mTitle').textContent = failed ? '일부를 반영하지 못했습니다' : '반영했습니다';
-      $('mSub').textContent = failed ? '빨간 줄의 까닭을 보시고 다시 눌러 주세요. 다시 반영하면 같은 날짜 내용을 바꿔 씁니다.' : '고객 페이지에는 아직 공개되지 않았습니다. 보고서 초안은 운영 페이지에서 고친 뒤 발행하세요.';
-      $('mBtns').innerHTML = (failed ? '<button class="ghost" id="mGo">다시 반영하기</button>' : '') +
-        (!failed && links.draft ? '<button class="ghost" id="mCancel">닫기</button><a class="primary" href="' + esc(links.draft) + '" target="_blank" rel="noopener">보고서 초안 열기</a>' : '<button class="primary" id="mCancel">닫기</button>');
+      $('mTitle').textContent = failed ? '일부를 올리지 못했습니다' : '고객 보고서에 올렸습니다';
+      $('mSub').textContent = failed ? '빨간 줄의 까닭을 보시고 다시 눌러 주세요. 고객 페이지는 쓰다 멈추면 원래대로 둡니다.' : '고객 페이지 「📋 현장실측 보고서」에 들어갔습니다. 고칠 곳은 노션에서 바로 고치시면 됩니다.';
+      $('mBtns').innerHTML = (failed ? '<button class="ghost" id="mGo">다시 올리기</button>' : '') +
+        (!failed && links.draft ? '<button class="ghost" id="mCancel">닫기</button><a class="primary" href="' + esc(links.draft) + '" target="_blank" rel="noopener">보고서 열기</a>' : '<button class="primary" id="mCancel">닫기</button>');
       $('mCancel').onclick = closeModal; if ($('mGo')) $('mGo').onclick = runApply;
       row();
     });
@@ -1408,7 +1412,7 @@ function mockApi(action, d) {
   else if (action === 'surveyUploadStart') r = { ok: true, folderId: 'f', existing: [] };
   else if (action === 'surveyUpload') r = { ok: true, fileId: 'x' };
   else if (action === 'surveyApply') r = d.step === 'drive' ? { ok: true, next: Math.min(30, (d.from || 0) + 15), total: 30, done: (d.from || 0) + 15 >= 30, folderUrl: '#' } : { ok: true, pageUrl: '#', opsUrl: '#' };
-  else if (action === 'surveyDraft') r = { ok: true, pan: 1, draftUrl: '#' };
+  else if (action === 'surveyDraft') r = { ok: true, reportUrl: '#', blocks: 30, removed: 3 };
   else r = { ok: false, error: 'mock: ' + action };
   return new Promise(function (res) { setTimeout(function () { res(r); }, action === 'surveyApply' ? 500 : action === 'surveyProof' ? 1800 : 120); });
 }
