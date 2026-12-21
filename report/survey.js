@@ -8,7 +8,7 @@
  *        콘솔에 실측기록() — 이 화면이 서버를 부른 기록(동작·걸린 시간·결과).
  */
 var API = 'https://script.google.com/macros/s/AKfycbym4-GzQSpHY9yEK7nm6NGbXRf1AIZve1-TmeiZsL7PPbU6qllWhdDzGphpLROHsw/exec';
-var VER = '2026-12-21a';
+var VER = '2026-12-22a';
 var Q = new URLSearchParams(location.search);
 var MOCK = Q.get('mock') === '1';
 var $ = function (id) { return document.getElementById(id); };
@@ -16,20 +16,21 @@ var 기록 = [];
 function 실측기록() { console.table(기록.slice(-40)); return 기록.slice(-40); }
 
 // 종류 = 어디로 가는지 (1차). 옵션 = 그 안의 꼬리표 (2차, 노션처럼 만들어 쓰고 서버에 남음)
-var TYPES = ['알고 계셔야 할 것', '정해야 할 것', '할 일', '치수', '설비 위치'];
+// 12/22 대표 — 「치수」 뺌 (치수는 실측 때 서면에 다 적음). 옛 치수 메모는 불러올 때 「우리 할 일」로 바꿔 보입니다(글은 그대로)
+var TYPES = ['알고 계셔야 할 것', '정해야 할 것', '할 일', '설비 위치'];
 // 저장 값(왼쪽)은 그대로 두고 보이는 이름만 바꿉니다 (12/17 대표 A안) — 이미 적은 메모·서버와 맞추려고
-var LABEL = { '알고 계셔야 할 것': '고객 안내', '정해야 할 것': '고객과 결정', '할 일': '우리 할 일', '치수': '치수', '설비 위치': '설비 위치' };
+var LABEL = { '알고 계셔야 할 것': '고객 안내', '정해야 할 것': '고객과 결정', '할 일': '우리 할 일', '치수': '우리 할 일', '설비 위치': '설비 위치' };
 function lab(t) { return LABEL[t] || t; }
-// 어디로 가는지 — [실측 사진, 운영 페이지, 보고서]
+// 어디로 가는지 — [실측 사진, 고객 보고서, 앱 할 일]  (12/22 운영 페이지 기록 뺌 · 우리 할 일은 앱 현장 화면으로)
 var GOES = {
-  '알고 계셔야 할 것': [1, 0, 1], '정해야 할 것': [2, 1, 1], '할 일': [0, 1, 1], '치수': [0, 1, 1], '설비 위치': [1, 1, 1]
+  '알고 계셔야 할 것': [1, 1, 0], '정해야 할 것': [2, 1, 0], '할 일': [0, 0, 1], '치수': [0, 0, 1], '설비 위치': [1, 1, 0]
 };
 var DEST = {
   '알고 계셔야 할 것': '실측 사진에 표기 · 보고서 「미리 알아두실 것」에 들어감',
-  '정해야 할 것': '실측 사진에 ⚠️ 표기 · 운영 페이지에 체크로 · 보고서 「함께 정할 것」에 들어감',
-  '할 일': '운영 페이지에 체크로 · 보고서에 들어감 · 고객에겐 안 보임',
-  '치수': '운영 페이지 치수 표에 · 보고서에 들어감 · 고객에겐 안 보임',
-  '설비 위치': '실측 사진에 표기 · 운영 페이지 표에 · 보고서 「집 전체」 설비 위치에 들어감'
+  '정해야 할 것': '실측 사진에 ⚠️ 표기 · 보고서 「함께 정할 것」에 들어감',
+  '할 일': '앱 현장 화면 할 일 목록에 체크로 · 고객에겐 안 보임',
+  '치수': '앱 현장 화면 할 일 목록에 체크로 · 고객에겐 안 보임',
+  '설비 위치': '실측 사진에 표기 · 보고서 「집 전체」 설비 위치에 들어감'
 };
 var SEED_TAGS = ['철거비 영향', '이동 여부 확인', '자재 확인', '하자·누수 흔적'];
 // 마무리 — 집 전체 메모는 공간 이름 「공통」 으로 같은 메모 목록에 둡니다 (내용이 한 곳에만 있게)
@@ -420,6 +421,7 @@ function orgLoad() {
     var ids = {}; S.photos.forEach(function (p) { ids[p.id] = true; });
     doc.spaces = (doc.spaces || []).map(function (s) { return { name: s.name, photoIds: (s.photoIds || []).filter(function (id) { return ids[id]; }) }; });
     doc.notes = doc.notes || [];
+    doc.notes.forEach(function (n) { if (n && n.type === '치수') { n.type = '할 일'; n.was = '치수'; } });   // 12/22 옛 치수 메모 → 우리 할 일 (글은 그대로)
     doc.photos = S.photos;
     S.doc = doc; S.sel = []; S.open = null; S.fsel = [];
     var first = !r.doc;
@@ -729,7 +731,7 @@ function drawPick() {
   Array.prototype.forEach.call($('whereSeg').children, function (b) { b.classList.toggle('on', (b.dataset.w === '1') === whole); b.disabled = !pid; });
   $('whereSeg').title = pid ? '' : '이 공간에 사진이 없어 공간 전체 메모로 적습니다';
   var dot = function (v) { return v === 2 ? '●<sup>⚠️</sup>' : v ? '●' : ''; };
-  $('guide').innerHTML = '<div class="gh"><span></span><span>실측 사진</span><span>운영 페이지</span><span>보고서</span></div>' +
+  $('guide').innerHTML = '<div class="gh"><span></span><span>실측 사진</span><span>보고서</span><span>앱 할 일</span></div>' +
     TYPES.map(function (t) {
       var g = GOES[t];
       return '<div class="gr' + (t === S.curType ? ' on' : '') + '" data-gt="' + esc(t) + '"><span>' + esc(lab(t)) + '</span><i>' + dot(g[0]) + '</i><i>' + dot(g[1]) + '</i><i>' + dot(g[2]) + '</i></div>';
@@ -864,7 +866,6 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') clos
 function detect(t) {
   if (/알아보|알아봐|물어보|연락|확인하기|확인 필요/.test(t)) return '할 일';
   if (/정해야|결정|고객(이랑|과)|선택/.test(t)) return '정해야 할 것';
-  if (/\d+(\.\d+)?\s*(mm|cm|미리)/i.test(t)) return '치수';
   if (/분배기|차단기|분전함|통신함|양수기|계량기|밸브|전열교환기|실외기|보일러|인터폰|온도조절기|점검구|감지기|소화기/.test(t)) return '설비 위치';
   return '알고 계셔야 할 것';
 }
@@ -1064,9 +1065,8 @@ function drawToc(R) {
     return '<a data-sec="' + x[0] + '" class="' + (off ? 'off' : '') + (S.tocOn === x[0] ? ' on' : '') + '">' + tile(x[1]) + '<span>' + x[2] + '</span><span class="n">' + n[x[0]] + '</span></a>';
   }).join('') +
     '<div class="outs"><div class="toch">보고서 밖으로</div>' +
-    '<a class="plain">' + tile('todo') + '<span>우리 할 일</span><span class="n">' + R.outside.todo + '</span></a>' +
-    '<a class="plain">' + tile('size') + '<span>치수</span><span class="n">' + R.outside.size + '</span></a>' +
-    '<p class="tocnote">운영 페이지로 갑니다</p></div>';
+    '<a class="plain">' + tile('todo') + '<span>우리 할 일</span><span class="n">' + (R.outside.todo + R.outside.size) + '</span></a>' +
+    '<p class="tocnote">앱 현장 화면 할 일 목록으로 갑니다</p></div>';
 }
 $('toc').onclick = function (e) {
   var a = e.target.closest('[data-sec]'); if (!a || a.classList.contains('off')) return;
@@ -1299,9 +1299,9 @@ function plan() {
   var spaces = S.doc.spaces.filter(function (s) { return s.photoIds.length || notesOf(s.name).length; });
   var rest = S.photos.length - sortedCount();
   var notes = S.doc.notes.filter(function (n) { return n.text.trim(); });
-  var rec = notes.filter(function (n) { return n.type !== '알고 계셔야 할 것'; }).length;
+  var todo = notes.filter(function (n) { return n.type === '할 일' || n.type === '치수'; }).length;
   var folders = spaces.length + (rest && !spaces.some(function (s) { return s.name === '기타'; }) ? 1 : 0);
-  return { notes: notes.length, photos: S.photos.length, rec: rec, folders: folders, rest: rest };
+  return { notes: notes.length, photos: S.photos.length, todo: todo, folders: folders, rest: rest };
 }
 function openApply() {
   var p = plan();
@@ -1314,7 +1314,7 @@ function openApply() {
   $('mRows').innerHTML =
     '<li><span>고객 실측 보고서 <small>📋 고객 페이지</small></span><b>' + p.notes + '줄</b></li>' +
     '<li><span>실측 사진 <small>노션</small></span><b>' + p.photos + '장</b></li>' +
-    '<li><span>실측 기록 <small>운영 페이지</small></span><b>' + p.rec + '</b></li>' +
+    '<li><span>우리 할 일 <small>앱 현장 화면</small></span><b>' + p.todo + '줄</b></li>' +
     '<li><span>드라이브 공간 폴더</span><b>' + p.folders + '</b></li>' +
     (p.rest ? '<li><span><small>안 나눈 사진 ' + p.rest + '장은 「기타」로 들어갑니다</small></span></li>' : '');
   $('mBtns').innerHTML = '<button class="ghost" id="mCancel">취소</button><button class="primary" id="mGo">' + (again ? '덮어쓰기' : '올리기') + '</button>';
@@ -1323,7 +1323,7 @@ function openApply() {
 }
 function closeModal() { if (!S.applying) $('modal').classList.add('hide'); }
 $('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
-var STEPS = [['drive', '드라이브 공간 폴더'], ['notion', '노션 실측 사진'], ['ops', '운영 페이지 실측 기록'], ['draft', '고객 실측 보고서']];
+var STEPS = [['drive', '드라이브 공간 폴더'], ['notion', '노션 실측 사진'], ['draft', '고객 실측 보고서']];   // 12/22 운영 페이지 실측 기록 뺌
 function runApply() {
   S.applying = true;
   var st = {}, links = {};
@@ -1360,7 +1360,6 @@ function runApply() {
     if ($('savedAt').textContent.indexOf('저장 못함') === 0) throw Object.assign(new Error('먼저 저장이 돼야 반영할 수 있습니다'), { pre: true });
     return drive(0).catch(fail('drive'));
   }).then(function () { return one('notion').catch(fail('notion')); })
-    .then(function () { return one('ops').catch(fail('ops')); })
     .then(function () {
       S.doc.status = '반영함'; localBackup(false); counts(); loadList();
       if (localStorage.getItem('dsf_owner') && localStorage.getItem('dsf_owner') !== '대표' && !MOCK) { st.draft = { state: 'ok', note: '대표 키로만 만듭니다' }; row(); return; }
