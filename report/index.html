@@ -468,6 +468,17 @@
     white-space:nowrap; padding-top:1px; }
   .oitem.on span { color:var(--txt4); text-decoration:line-through; }
   .oitem.on b { color:var(--txt4); }
+  /* 우리 할 일 (12/22) — 발주 검수 체크와 같은 줄 모양 + 공간 이름 · 사진 */
+  .todo { padding:2px 16px; margin-bottom:4px; }
+  .todo .oitem { align-items:center; }
+  .todo .oitem input { margin:0; }
+  .todo .tsp { display:block; font-size:10.5px; font-weight:700; color:var(--txt3); letter-spacing:.2px; margin-bottom:2px; }
+  .todo .oitem.on .tsp { color:var(--txt4); }
+  .todo .oitem.saving { opacity:.6; }
+  .todo .terr { display:block; font-style:normal; font-size:11.5px; color:#c0561d; margin-top:4px; }
+  .todo .tth { flex:none; width:46px; height:46px; border-radius:10px; overflow:hidden; background:var(--soft); display:block; }
+  .todo .tth img { width:100%; height:100%; object-fit:cover; display:block; }
+  .todo .oitem.on .tth { opacity:.45; }
   /* ═════ 📅 전체 현장 일정 (12/7) — 구글 캘린더 폰 「월」 보기 모양 ═════ */
   .calcard { justify-content:flex-start; }
   .calcard .ic { font-size:20px; flex:none; }
@@ -700,6 +711,12 @@
       <div class="site" id="mSite">현장</div>
     </div>
     <div class="body">
+      <!-- 우리 할 일 (12/22) — 실측 정리에서 「우리 할 일」로 적은 줄. 없으면 숨김 -->
+      <div id="todoBox" class="hide">
+        <div class="lab">우리 할 일<span class="auto" id="todoMeta"></span></div>
+        <div class="gc todo" id="todoList"></div>
+        <div class="hint">실측 정리에서 「우리 할 일」로 적은 줄입니다. 체크하면 바로 저장됩니다.</div>
+      </div>
       <div class="lab">무엇을 하시겠어요?</div>
       <a class="modecard pagecard off" id="pageCard" target="_blank" rel="noopener">
         <div class="ic">📖</div>
@@ -711,7 +728,7 @@
         <div><div class="t">일일 보고</div><div class="d">오늘 공정 · 현장 사진 · 지시 확인<br>노션 공정 일지에 등록됩니다</div></div>
         <div class="go">›</div>
       </div>
-      <div class="modecard" onclick="location.href='lighting.html?v=20261027a&site='+encodeURIComponent(state.site.id)"><div class="ic">📏</div><div><div class="t">발주 실측</div><div class="d">간접조명 길이 · 콘센트·스위치 자리<br>보이는 대로 저장 · 바로 공유</div></div><div class="go">›</div></div><div class="modecard" onclick="location.href='survey.html?v=20261221a&site='+encodeURIComponent(state.site.id)">
+      <div class="modecard" onclick="location.href='lighting.html?v=20261027a&site='+encodeURIComponent(state.site.id)"><div class="ic">📏</div><div><div class="t">발주 실측</div><div class="d">간접조명 길이 · 콘센트·스위치 자리<br>보이는 대로 저장 · 바로 공유</div></div><div class="go">›</div></div><div class="modecard" onclick="location.href='survey.html?v=20261222a&site='+encodeURIComponent(state.site.id)">
         <div class="ic">🗂</div>
         <div><div class="t">실측 올리기 · 정리</div><div class="d">현장에선 사진만 한꺼번에 올리고<br>PC에서 공간별로 나누고 메모합니다</div></div>
         <div class="go">›</div>
@@ -886,7 +903,7 @@ var LS_KEY = 'dsf_key', LS_OWNER = 'dsf_owner', LS_RECENT = 'dsf_recent';
 // 이 앱이 언제 것인지. 보고에 같이 실어 보냅니다.
 // 폰에 옛 앱이 남아 있으면 서버가 알림에서 그걸 짚어줍니다 —
 // 「왜 인원이 안 들어왔지」를 직원분께 물어보지 않기 위해서입니다.
-var APP_VER = '2026-12-21-report';
+var APP_VER = '2026-12-22-report';
 
 var state = {
   sites: [], site: null, detail: null,
@@ -912,7 +929,7 @@ var state = {
 // 노션에 같은 일지가 26초 간격으로 두 개 생겼습니다.
 // 저장하는 요청은 결과를 못 받아도 다시 보내지 않습니다.
 var 읽기요청 = ['ping', 'getSites', 'getSiteDetail', 'getSpaces', 'getSiteOrders',
-               'getOrderItemsBatch', 'getGuide', 'getAllSchedule'];
+               'getOrderItemsBatch', 'getGuide', 'getAllSchedule', 'surveyTodos'];
 var API_대기 = 25000;        // 읽기
 var API_대기_사진 = 90000;   // 사진 한 장
 var API_대기_저장 = 120000;  // 저장 — 사진 43장 첨부에 57초 걸린 적이 있습니다
@@ -1551,6 +1568,7 @@ function pickSite(id) {
   document.getElementById('mStage').textContent = s.stage || '';
   show('scr-mode');
   현장페이지칸(s.id);
+  우리할일(s.id);   // 우리 할 일 (12/22) — 있으면 카드가 뜹니다
   안내미리(s.id);   // 작업팀 안내는 서버에서 3초쯤 걸립니다 — 고르는 동안 미리 받아 둡니다
 }
 function backToMode() { show('scr-mode'); }
@@ -1579,6 +1597,51 @@ function 현장페이지칸(id) {
     state.details[id] = r;
     그림(r);
   }).catch(function () { 그림(null); });
+}
+
+// ═════ 우리 할 일 (12/22 대표: 내부 할 일은 노션 운영 페이지 말고 앱으로) ═════
+// 그 현장 01.실측 의 가장 최근 실측정리 파일에서 종류 「우리 할 일」(옛 「치수」 포함)인 줄을 받아 체크 목록으로.
+// 체크는 서버 SurveyOrg.gs surveyTodoCheck → 같은 폴더 실측할일_날짜.json. 할 일이 없으면 칸을 숨깁니다.
+// 못 불러오면 조용히 숨기되 할일상태() 로 까닭을 볼 수 있게 남깁니다.
+var TD = { site: null, date: null, items: [], err: '' };
+function 할일상태() { return { 현장: TD.site, 실측: TD.date, 줄: TD.items.length, 끝남: TD.items.filter(function (x) { return x.done; }).length, 오류: TD.err }; }
+function 우리할일(id) {
+  TD = { site: id, date: null, items: [], err: '' };
+  document.getElementById('todoBox').classList.add('hide');
+  api('surveyTodos', { sitePageId: id }).then(function (r) {
+    if (TD.site !== id) return;                       // 그사이 다른 현장을 골랐으면 버립니다
+    if (!r || !r.ok) throw new Error((r && r.error) || '할 일을 받지 못했습니다');
+    TD.date = r.date; TD.items = r.items || [];
+    할일그림();
+  }).catch(function (e) { if (TD.site === id) { TD.err = e.message; console.warn('우리 할 일 · ' + e.message); } });
+}
+function 할일그림() {
+  var box = document.getElementById('todoBox');
+  if (!TD.items.length) { box.classList.add('hide'); return; }
+  var 남음 = TD.items.filter(function (x) { return !x.done; }).length;
+  document.getElementById('todoMeta').textContent = 월일(TD.date) + ' 실측 · ' + (남음 ? '남은 ' + 남음 + '개' : '모두 끝남');
+  document.getElementById('todoList').innerHTML = TD.items.map(function (x, i) {
+    return '<label class="oitem' + (x.done ? ' on' : '') + (x.saving ? ' saving' : '') + '">'
+      + '<input type="checkbox"' + (x.done ? ' checked' : '') + (x.saving ? ' disabled' : '') + ' onchange="할일체크(' + i + ', this.checked)">'
+      + '<span><small class="tsp">' + esc(x.space) + '</small>' + esc(x.text)
+      + (x.err ? '<em class="terr">' + esc(x.err) + '</em>' : '') + '</span>'
+      + (x.photoId ? '<a class="tth" href="https://drive.google.com/file/d/' + encodeURIComponent(x.photoId) + '/view" target="_blank" rel="noopener">'
+        + '<img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(x.photoId) + '&sz=w200" alt="" loading="lazy"></a>' : '')
+      + '</label>';
+  }).join('');
+  box.classList.remove('hide');
+}
+function 할일체크(i, v) {
+  var x = TD.items[i]; if (!x || x.saving) return;
+  var site = TD.site;
+  x.done = v; x.saving = true; x.err = ''; 할일그림();
+  api('surveyTodoCheck', { sitePageId: site, date: TD.date, id: x.id, done: v }).then(function (r) {
+    if (!r || !r.ok) throw new Error((r && r.error) || '서버가 저장하지 않았습니다');
+    x.saving = false;
+  }).catch(function (e) {
+    x.saving = false; x.done = !v;                    // 저장 안 된 체크는 되돌려 둡니다 — 됐다고 믿지 않게
+    x.err = '저장하지 못했습니다 — ' + e.message;
+  }).then(function () { if (TD.site === site) 할일그림(); });
 }
 
 // 눌린 카드를 엷게 칠하고 0.3초 뒤 넘어갑니다 — 무엇을 눌렀는지 보이게 (대표 10/14)
